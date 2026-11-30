@@ -24,6 +24,7 @@ type MemoryRepository struct {
 	sensors         map[uuid.UUID]domain.Sensor
 	sensorsByExt    map[string]uuid.UUID
 	calibrations    []domain.SensorCalibration
+	dashboards      map[uuid.UUID]domain.Dashboard
 	observations    []domain.Observation
 	dedupExternal   map[string]struct{}
 	dedupSensorTime map[string]struct{}
@@ -39,6 +40,7 @@ func NewMemoryRepository() *MemoryRepository {
 		spaces:          make(map[uuid.UUID]domain.Space),
 		sensors:         make(map[uuid.UUID]domain.Sensor),
 		sensorsByExt:    make(map[string]uuid.UUID),
+		dashboards:      make(map[uuid.UUID]domain.Dashboard),
 		dedupExternal:   make(map[string]struct{}),
 		dedupSensorTime: make(map[string]struct{}),
 	}
@@ -291,16 +293,104 @@ func (m *MemoryRepository) UpsertSensor(_ context.Context, sensor domain.Sensor)
 	return sensor, nil
 }
 
+func (m *MemoryRepository) ListSensors(_ context.Context) ([]domain.Sensor, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]domain.Sensor, 0, len(m.sensors))
+	for _, s := range m.sensors {
+		out = append(out, s)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].DisplayName < out[j].DisplayName })
+	return out, nil
+}
+
 func (m *MemoryRepository) ListSensorsBySpace(_ context.Context, spaceID uuid.UUID) ([]domain.Sensor, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	var out []domain.Sensor
+	out := make([]domain.Sensor, 0)
 	for _, s := range m.sensors {
 		if s.SpaceID != nil && *s.SpaceID == spaceID {
 			out = append(out, s)
 		}
 	}
 	return out, nil
+}
+
+func (m *MemoryRepository) UpdateSensorAssignment(_ context.Context, sensorID uuid.UUID, spaceID *uuid.UUID, displayName string) (domain.Sensor, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.sensors[sensorID]
+	if !ok {
+		return domain.Sensor{}, ErrNotFound
+	}
+	s.SpaceID = spaceID
+	if displayName != "" {
+		s.DisplayName = displayName
+	}
+	m.sensors[sensorID] = s
+	return s, nil
+}
+
+func (m *MemoryRepository) CreateCalibration(_ context.Context, c domain.SensorCalibration) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.sensors[c.SensorID]; !ok {
+		return ErrNotFound
+	}
+	m.calibrations = append(m.calibrations, c)
+	return nil
+}
+
+func (m *MemoryRepository) ListCalibrations(_ context.Context, sensorID uuid.UUID) ([]domain.SensorCalibration, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]domain.SensorCalibration, 0)
+	for _, c := range m.calibrations {
+		if c.SensorID == sensorID {
+			out = append(out, c)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ValidFromUTC.After(out[j].ValidFromUTC) })
+	return out, nil
+}
+
+func (m *MemoryRepository) ListDashboards(_ context.Context) ([]domain.Dashboard, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]domain.Dashboard, 0, len(m.dashboards))
+	for _, d := range m.dashboards {
+		out = append(out, d)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+func (m *MemoryRepository) UpsertDashboard(_ context.Context, d domain.Dashboard) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if d.IsDefault {
+		for id, existing := range m.dashboards {
+			if id != d.ID && existing.IsDefault {
+				existing.IsDefault = false
+				m.dashboards[id] = existing
+			}
+		}
+	}
+	if prev, ok := m.dashboards[d.ID]; ok {
+		d.CreatedAtUTC = prev.CreatedAtUTC
+	}
+	m.dashboards[d.ID] = d
+	return nil
+}
+
+func (m *MemoryRepository) DeleteDashboard(_ context.Context, id uuid.UUID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.dashboards[id]; !ok {
+		return ErrNotFound
+	}
+	delete(m.dashboards, id)
+	return nil
 }
 
 func (m *MemoryRepository) AddCalibration(c domain.SensorCalibration) {

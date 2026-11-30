@@ -58,6 +58,8 @@ services:
       - no-new-privileges:true
     environment:
       HESTIA_COLLECTOR_TARGET_URL: "http://hestia-core:8080/api/v1/ingest/batch"
+      # Plaintext HTTP is strictly scoped to the private Docker bridge network in single-host mode.
+      HESTIA_COLLECTOR_ALLOW_INSECURE_HTTP: "true"
       HESTIA_COLLECTOR_TOKEN: ${HESTIA_COLLECTOR_TOKEN:?Set HESTIA_COLLECTOR_TOKEN in .env}
       HESTIA_COLLECTOR_SPOOL_PATH: /data/collector-spool.db
       HESTIA_COLLECTOR_SPOOL_MAX_BYTES: ${HESTIA_COLLECTOR_SPOOL_MAX_BYTES:-67108864}

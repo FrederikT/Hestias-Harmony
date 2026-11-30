@@ -52,6 +52,7 @@ const (
 	MetricRelativeHumidity MetricType = "relative_humidity"
 	MetricCO2              MetricType = "co2"
 	MetricAirQuality       MetricType = "air_quality"
+	MetricVOC              MetricType = "voc"
 )
 
 // SpaceStatus represents current sensor freshness for a space.
@@ -195,4 +196,23 @@ type HistoryResponse struct {
 	FromUTC time.Time       `json:"fromUtc"`
 	ToUTC   time.Time       `json:"toUtc"`
 	Series  []HistorySeries `json:"series"`
+}
+
+// DashboardWidget defines one configurable widget block on a user/device dashboard (FR-012).
+type DashboardWidget struct {
+	ID       string   `json:"id"`
+	Type     string   `json:"type"` // indoor_summary | spaces_grid | history_comparison | sensor_health
+	Title    string   `json:"title"`
+	SpaceIDs []string `json:"spaceIds,omitempty"`
+	Range    string   `json:"range,omitempty"`
+}
+
+// Dashboard stores a named collection of configurable widgets (FR-012, FR-013).
+type Dashboard struct {
+	ID           uuid.UUID         `json:"id"`
+	Name         string            `json:"name"`
+	IsDefault    bool              `json:"isDefault"`
+	Widgets      []DashboardWidget `json:"widgets"`
+	CreatedAtUTC time.Time         `json:"createdAtUtc"`
+	UpdatedAtUTC time.Time         `json:"updatedAtUtc"`
 }

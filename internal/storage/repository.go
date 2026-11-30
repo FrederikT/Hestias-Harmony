@@ -51,8 +51,17 @@ type Repository interface {
 	DeleteSpace(ctx context.Context, id uuid.UUID) error
 
 	UpsertSensor(ctx context.Context, sensor domain.Sensor) (domain.Sensor, error)
+	ListSensors(ctx context.Context) ([]domain.Sensor, error)
 	ListSensorsBySpace(ctx context.Context, spaceID uuid.UUID) ([]domain.Sensor, error)
+	UpdateSensorAssignment(ctx context.Context, sensorID uuid.UUID, spaceID *uuid.UUID, displayName string) (domain.Sensor, error)
+	CreateCalibration(ctx context.Context, cal domain.SensorCalibration) error
+	ListCalibrations(ctx context.Context, sensorID uuid.UUID) ([]domain.SensorCalibration, error)
 	GetActiveCalibration(ctx context.Context, sensorID uuid.UUID, metric domain.MetricType, atUTC time.Time) (*domain.SensorCalibration, error)
+
+	// Configurable Dashboards (FR-012, FR-013)
+	ListDashboards(ctx context.Context) ([]domain.Dashboard, error)
+	UpsertDashboard(ctx context.Context, d domain.Dashboard) error
+	DeleteDashboard(ctx context.Context, id uuid.UUID) error
 
 	// Observations
 	InsertObservationIdempotent(ctx context.Context, obs domain.Observation) (inserted bool, err error)

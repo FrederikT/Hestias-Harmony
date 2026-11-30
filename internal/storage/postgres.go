@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,6 +14,7 @@ import (
 	"github.com/hestias-harmony/hestias-harmony/internal/domain"
 	"github.com/hestias-harmony/hestias-harmony/migrations"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -392,16 +394,16 @@ func (p *PostgresRepository) UpsertSensor(ctx context.Context, sensor domain.Sen
 	return out, err
 }
 
-func (p *PostgresRepository) ListSensorsBySpace(ctx context.Context, spaceID uuid.UUID) ([]domain.Sensor, error) {
+func (p *PostgresRepository) ListSensors(ctx context.Context) ([]domain.Sensor, error) {
 	rows, err := p.pool.Query(ctx,
 		`SELECT id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, created_at_utc
-		 FROM sensors WHERE space_id = $1 ORDER BY display_name ASC`, spaceID,
+		 FROM sensors ORDER BY display_name ASC`,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []domain.Sensor
+	out := make([]domain.Sensor, 0)
 	for rows.Next() {
 		var s domain.Sensor
 		if err := rows.Scan(&s.ID, &s.SpaceID, &s.SourceSystem, &s.ExternalDeviceID, &s.DisplayName,
@@ -411,6 +413,145 @@ func (p *PostgresRepository) ListSensorsBySpace(ctx context.Context, spaceID uui
 		out = append(out, s)
 	}
 	return out, rows.Err()
+}
+
+func (p *PostgresRepository) ListSensorsBySpace(ctx context.Context, spaceID uuid.UUID) ([]domain.Sensor, error) {
+	rows, err := p.pool.Query(ctx,
+		`SELECT id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, created_at_utc
+		 FROM sensors WHERE space_id = $1 ORDER BY display_name ASC`, spaceID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]domain.Sensor, 0)
+	for rows.Next() {
+		var s domain.Sensor
+		if err := rows.Scan(&s.ID, &s.SpaceID, &s.SourceSystem, &s.ExternalDeviceID, &s.DisplayName,
+			&s.BatteryPercent, &s.Availability, &s.LastSeenAtUTC, &s.CreatedAtUTC); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (p *PostgresRepository) UpdateSensorAssignment(ctx context.Context, sensorID uuid.UUID, spaceID *uuid.UUID, displayName string) (domain.Sensor, error) {
+	var out domain.Sensor
+	err := p.pool.QueryRow(ctx,
+		`UPDATE sensors
+		 SET space_id = $2,
+		     display_name = CASE WHEN $3 <> '' THEN $3 ELSE display_name END
+		 WHERE id = $1
+		 RETURNING id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, created_at_utc`,
+		sensorID, spaceID, displayName,
+	).Scan(&out.ID, &out.SpaceID, &out.SourceSystem, &out.ExternalDeviceID, &out.DisplayName,
+		&out.BatteryPercent, &out.Availability, &out.LastSeenAtUTC, &out.CreatedAtUTC)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Sensor{}, ErrNotFound
+	}
+	return out, err
+}
+
+func (p *PostgresRepository) CreateCalibration(ctx context.Context, cal domain.SensorCalibration) error {
+	_, err := p.pool.Exec(ctx,
+		`INSERT INTO sensor_calibrations (id, sensor_id, metric_type, offset_value, reason, valid_from_utc, created_by_user_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		cal.ID, cal.SensorID, string(cal.MetricType), cal.OffsetValue, cal.Reason, cal.ValidFromUTC.UTC(), cal.CreatedByUserID,
+	)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		return ErrNotFound
+	}
+	return err
+}
+
+func (p *PostgresRepository) ListCalibrations(ctx context.Context, sensorID uuid.UUID) ([]domain.SensorCalibration, error) {
+	rows, err := p.pool.Query(ctx,
+		`SELECT id, sensor_id, metric_type, offset_value, reason, valid_from_utc, created_by_user_id
+		 FROM sensor_calibrations WHERE sensor_id = $1 ORDER BY valid_from_utc DESC`,
+		sensorID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]domain.SensorCalibration, 0)
+	for rows.Next() {
+		var c domain.SensorCalibration
+		var m string
+		if err := rows.Scan(&c.ID, &c.SensorID, &m, &c.OffsetValue, &c.Reason, &c.ValidFromUTC, &c.CreatedByUserID); err != nil {
+			return nil, err
+		}
+		c.MetricType = domain.MetricType(m)
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (p *PostgresRepository) ListDashboards(ctx context.Context) ([]domain.Dashboard, error) {
+	rows, err := p.pool.Query(ctx,
+		`SELECT id, name, is_default, widgets_json, created_at_utc, updated_at_utc FROM dashboards ORDER BY name ASC`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]domain.Dashboard, 0)
+	for rows.Next() {
+		var d domain.Dashboard
+		var raw []byte
+		if err := rows.Scan(&d.ID, &d.Name, &d.IsDefault, &raw, &d.CreatedAtUTC, &d.UpdatedAtUTC); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(raw, &d.Widgets); err != nil || d.Widgets == nil {
+			d.Widgets = []domain.DashboardWidget{}
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func (p *PostgresRepository) UpsertDashboard(ctx context.Context, d domain.Dashboard) error {
+	raw, err := json.Marshal(d.Widgets)
+	if err != nil {
+		return err
+	}
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	if d.IsDefault {
+		if _, err := tx.Exec(ctx, `UPDATE dashboards SET is_default = FALSE WHERE id <> $1 AND is_default = TRUE`, d.ID); err != nil {
+			_ = tx.Rollback(ctx)
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO dashboards (id, name, is_default, widgets_json, created_at_utc, updated_at_utc)
+		 VALUES ($1, $2, $3, $4, $5, $6)
+		 ON CONFLICT (id) DO UPDATE SET
+		   name = EXCLUDED.name,
+		   is_default = EXCLUDED.is_default,
+		   widgets_json = EXCLUDED.widgets_json,
+		   updated_at_utc = EXCLUDED.updated_at_utc`,
+		d.ID, d.Name, d.IsDefault, raw, d.CreatedAtUTC.UTC(), d.UpdatedAtUTC.UTC(),
+	); err != nil {
+		_ = tx.Rollback(ctx)
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (p *PostgresRepository) DeleteDashboard(ctx context.Context, id uuid.UUID) error {
+	tag, err := p.pool.Exec(ctx, `DELETE FROM dashboards WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (p *PostgresRepository) GetActiveCalibration(ctx context.Context, sensorID uuid.UUID, metric domain.MetricType, atUTC time.Time) (*domain.SensorCalibration, error) {

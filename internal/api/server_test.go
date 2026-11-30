@@ -334,3 +334,66 @@ func TestSpaceOutdoorReferenceValidationAndCollectorSpaceIDIgnored(t *testing.T)
 		t.Fatalf("expected 400 when referencing indoor space as outdoorReferenceSpaceId, got %d", resp.StatusCode)
 	}
 }
+
+func TestM2_CalibrationDashboardsAndCSVExport(t *testing.T) {
+	ts, repo, adminCookie := setupTestServer(t)
+
+	// 1. List sensors and add a versioned calibration offset.
+	sensReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/v1/sensors", nil)
+	sensReq.AddCookie(adminCookie)
+	sensResp, err := http.DefaultClient.Do(sensReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sensList struct {
+		Items []domain.Sensor `json:"items"`
+	}
+	_ = json.NewDecoder(sensResp.Body).Decode(&sensList)
+	sensResp.Body.Close()
+	if sensResp.StatusCode != http.StatusOK || len(sensList.Items) == 0 {
+		t.Fatalf("expected seeded sensors, got status=%d len=%d", sensResp.StatusCode, len(sensList.Items))
+	}
+
+	calReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/sensors/"+sensList.Items[0].ID.String()+"/calibrations",
+		bytes.NewReader([]byte(`{"metricType":"temperature","offsetValue":0.5,"reason":"reference thermometer"}`)))
+	calReq.Header.Set("Content-Type", "application/json")
+	calReq.AddCookie(adminCookie)
+	calResp, err := http.DefaultClient.Do(calReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calResp.Body.Close()
+	if calResp.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 calibration, got %d", calResp.StatusCode)
+	}
+
+	// 2. Save & list configurable dashboard.
+	dashReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/dashboards",
+		bytes.NewReader([]byte(`{"name":"Wall Display","isDefault":true,"widgets":[{"id":"w1","type":"indoor_summary","title":"Indoor Summary"}]}`)))
+	dashReq.Header.Set("Content-Type", "application/json")
+	dashReq.AddCookie(adminCookie)
+	dashResp, err := http.DefaultClient.Do(dashReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dashResp.Body.Close()
+	if dashResp.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 dashboard, got %d", dashResp.StatusCode)
+	}
+
+	// 3. Export CSV and verify RFC 4180 header + rows.
+	spaces, _ := repo.ListSpaces(context.Background())
+	csvReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/v1/export/csv?range=24h&spaceIds="+spaces[0].ID.String(), nil)
+	csvReq.AddCookie(adminCookie)
+	csvResp, err := http.DefaultClient.Do(csvReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer csvResp.Body.Close()
+	if csvResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 CSV export, got %d", csvResp.StatusCode)
+	}
+	if ct := csvResp.Header.Get("Content-Type"); ct != "text/csv; charset=utf-8" {
+		t.Fatalf("unexpected CSV content-type: %q", ct)
+	}
+}

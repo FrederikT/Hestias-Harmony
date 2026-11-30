@@ -1,4 +1,13 @@
-import type { HistoryResponse, HouseOverview, Principal, ZoneType } from '../types/climate';
+import type {
+  Dashboard,
+  DashboardWidget,
+  HistoryResponse,
+  HouseOverview,
+  Principal,
+  Sensor,
+  SensorCalibration,
+  ZoneType,
+} from '../types/climate';
 
 const KIOSK_STORAGE_KEY = 'hestia_kiosk_token';
 
@@ -72,4 +81,68 @@ export const apiClient = {
     apiFetch<void>(`/api/v1/spaces/${encodeURIComponent(spaceId)}`, {
       method: 'DELETE',
     }),
+  listSensors: () => apiFetch<{ items: Sensor[] }>('/api/v1/sensors'),
+  updateSensor: (sensorId: string, payload: { spaceId: string | null; displayName: string }) =>
+    apiFetch<Sensor>(`/api/v1/sensors/${encodeURIComponent(sensorId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  listCalibrations: (sensorId: string) =>
+    apiFetch<{ items: SensorCalibration[] }>(
+      `/api/v1/sensors/${encodeURIComponent(sensorId)}/calibrations`
+    ),
+  createCalibration: (
+    sensorId: string,
+    payload: { metricType: string; offsetValue: number; reason: string }
+  ) =>
+    apiFetch<SensorCalibration>(
+      `/api/v1/sensors/${encodeURIComponent(sensorId)}/calibrations`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+  listDashboards: () => apiFetch<{ items: Dashboard[] }>('/api/v1/dashboards'),
+  saveDashboard: (payload: {
+    id?: string;
+    name: string;
+    isDefault: boolean;
+    widgets: DashboardWidget[];
+  }) =>
+    apiFetch<Dashboard>('/api/v1/dashboards', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteDashboard: (dashboardId: string) =>
+    apiFetch<void>(`/api/v1/dashboards/${encodeURIComponent(dashboardId)}`, {
+      method: 'DELETE',
+    }),
+  downloadCSV: async (spaceIds: string[], range: '24h' | '7d' | '30d'): Promise<void> => {
+    const params = new URLSearchParams({
+      spaceIds: spaceIds.join(','),
+      metric: 'temperature',
+      range,
+    });
+    const headers = new Headers();
+    const kioskToken = getStoredKioskToken();
+    if (kioskToken) {
+      headers.set('X-Kiosk-Token', kioskToken);
+    }
+    const res = await fetch(`/api/v1/export/csv?${params.toString()}`, {
+      headers,
+      credentials: kioskToken ? 'omit' : 'include',
+    });
+    if (!res.ok) {
+      throw new Error(`CSV export failed (${res.status})`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hestia-climate-${range}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 };

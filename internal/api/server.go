@@ -85,7 +85,19 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/spaces", s.requireReadAuth(s.handleListSpaces))
 	s.mux.HandleFunc("GET /api/v1/overview", s.requireReadAuth(s.handleOverview))
 	s.mux.HandleFunc("GET /api/v1/history", s.requireReadAuth(s.handleHistory))
+	s.mux.HandleFunc("GET /api/v1/export/csv", s.requireReadAuth(s.handleExportCSV))
 	s.mux.HandleFunc("GET /api/v1/events/stream", s.requireReadAuth(s.handleSSEStream))
+
+	// Sensors & calibration provenance (FR-008, FR-009)
+	s.mux.HandleFunc("GET /api/v1/sensors", s.requireReadAuth(s.handleListSensors))
+	s.mux.HandleFunc("PATCH /api/v1/sensors/{sensorId}", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleUpdateSensor))))
+	s.mux.HandleFunc("GET /api/v1/sensors/{sensorId}/calibrations", s.requireReadAuth(s.handleListCalibrations))
+	s.mux.HandleFunc("POST /api/v1/sensors/{sensorId}/calibrations", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleCreateCalibration))))
+
+	// Configurable widget dashboards (FR-012, FR-013)
+	s.mux.HandleFunc("GET /api/v1/dashboards", s.requireReadAuth(s.handleListDashboards))
+	s.mux.HandleFunc("POST /api/v1/dashboards", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleSaveDashboard))))
+	s.mux.HandleFunc("DELETE /api/v1/dashboards/{dashboardId}", s.csrfProtect(s.requireAdmin(s.handleDeleteDashboard)))
 
 	// Admin-only space & token management
 	s.mux.HandleFunc("POST /api/v1/spaces", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleCreateSpace))))

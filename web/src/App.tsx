@@ -1,12 +1,30 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, setStoredKioskToken } from './api/client';
 import { LoginView } from './components/LoginView';
+import { SensorHealthPanel } from './components/SensorHealthPanel';
 import { SpaceCard } from './components/SpaceCard';
 import { TemperatureChart } from './components/TemperatureChart';
-import type { HistoryResponse, HouseOverview, Principal, ZoneType } from './types/climate';
+import type {
+  Dashboard,
+  DashboardWidget,
+  HistoryResponse,
+  HouseOverview,
+  Principal,
+  WidgetType,
+  ZoneType,
+} from './types/climate';
 
 type ThemeMode = 'light' | 'dark';
 type HistoryRange = '24h' | '7d' | '30d';
+
+const DEFAULT_WIDGETS: DashboardWidget[] = [
+  { id: 'w-summary', type: 'indoor_summary', title: 'Indoor Summary' },
+  { id: 'w-spaces', type: 'spaces_grid', title: 'Measurement Spaces' },
+  { id: 'w-history', type: 'history_comparison', title: 'History & Comparison' },
+  { id: 'w-sensors', type: 'sensor_health', title: 'Sensors & Calibration' },
+];
+
+const DEVICE_DASHBOARD_KEY = 'hestia_device_default_dashboard';
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -30,6 +48,14 @@ export function App() {
   const [newSpaceName, setNewSpaceName] = useState('');
   const [newSpaceZone, setNewSpaceZone] = useState<ZoneType>('indoor');
   const [creatingSpace, setCreatingSpace] = useState(false);
+
+  // Configurable dashboards & per-device default view (FR-012, FR-013)
+  const [dashboards, setDashboards] = useState<Dashboard[]>([]);
+  const [activeWidgets, setActiveWidgets] = useState<DashboardWidget[]>(DEFAULT_WIDGETS);
+  const [activeDashboardId, setActiveDashboardId] = useState<string>('');
+  const [newDashboardName, setNewDashboardName] = useState('');
+  const [editingWidgets, setEditingWidgets] = useState(false);
+  const [exportingCSV, setExportingCSV] = useState(false);
 
   const debounceRef = useRef<number | null>(null);
 
@@ -89,6 +115,23 @@ export function App() {
   useEffect(() => {
     if (!principal) return;
     void loadOverview();
+    apiClient
+      .listDashboards()
+      .then((res) => {
+        setDashboards(res.items);
+        const deviceDefault = window.localStorage.getItem(DEVICE_DASHBOARD_KEY);
+        const chosen =
+          res.items.find((d) => d.id === deviceDefault) ??
+          res.items.find((d) => d.id === principal.defaultDashboardId) ??
+          res.items.find((d) => d.isDefault);
+        if (chosen && chosen.widgets.length > 0) {
+          setActiveDashboardId(chosen.id);
+          setActiveWidgets(chosen.widgets);
+        }
+      })
+      .catch(() => {
+        // Keep DEFAULT_WIDGETS fallback
+      });
 
     let eventSource: EventSource | null = null;
     if (principal.type === 'user' && typeof EventSource !== 'undefined') {
@@ -179,6 +222,64 @@ export function App() {
     );
   }
 
+  function hasWidget(type: WidgetType): boolean {
+    return activeWidgets.some((w) => w.type === type);
+  }
+
+  function toggleWidget(type: WidgetType, title: string) {
+    setActiveWidgets((prev) => {
+      if (prev.some((w) => w.type === type)) {
+        return prev.filter((w) => w.type !== type);
+      }
+      return [...prev, { id: `w-${type}`, type, title }];
+    });
+  }
+
+  async function handleSaveDashboard(e: FormEvent) {
+    e.preventDefault();
+    if (!newDashboardName.trim()) return;
+    try {
+      const saved = await apiClient.saveDashboard({
+        name: newDashboardName.trim(),
+        isDefault: dashboards.length === 0,
+        widgets: activeWidgets,
+      });
+      setDashboards((prev) => [...prev.filter((d) => d.id !== saved.id), saved]);
+      setActiveDashboardId(saved.id);
+      window.localStorage.setItem(DEVICE_DASHBOARD_KEY, saved.id);
+      setNewDashboardName('');
+      setEditingWidgets(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save dashboard');
+    }
+  }
+
+  function handleSelectDashboard(dashId: string) {
+    setActiveDashboardId(dashId);
+    if (!dashId) {
+      setActiveWidgets(DEFAULT_WIDGETS);
+      window.localStorage.removeItem(DEVICE_DASHBOARD_KEY);
+      return;
+    }
+    const found = dashboards.find((d) => d.id === dashId);
+    if (found) {
+      setActiveWidgets(found.widgets);
+      window.localStorage.setItem(DEVICE_DASHBOARD_KEY, found.id);
+    }
+  }
+
+  async function handleExportCSV() {
+    if (selectedSpaceIds.length === 0 || exportingCSV) return;
+    setExportingCSV(true);
+    try {
+      await apiClient.downloadCSV(selectedSpaceIds, range);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export CSV');
+    } finally {
+      setExportingCSV(false);
+    }
+  }
+
   if (!authChecked) {
     return (
       <main className="login-wrapper">
@@ -215,6 +316,16 @@ export function App() {
         </div>
 
         <div className="topbar-actions">
+          {!kioskMode && (
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={editingWidgets}
+              onClick={() => setEditingWidgets((v) => !v)}
+            >
+              {editingWidgets ? 'Done Editing' : 'Customize Widgets'}
+            </button>
+          )}
           <button
             type="button"
             className="btn"
@@ -222,14 +333,16 @@ export function App() {
           >
             {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
           </button>
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={kioskMode}
-            onClick={() => setKioskMode((k) => !k)}
-          >
-            {kioskMode ? 'Exit Kiosk' : 'Kiosk View'}
-          </button>
+          {principal.type !== 'kiosk' && (
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={kioskMode}
+              onClick={() => setKioskMode((k) => !k)}
+            >
+              {kioskMode ? 'Exit Kiosk' : 'Kiosk View'}
+            </button>
+          )}
           {!kioskMode && (
             <button type="button" className="btn" onClick={() => void handleSignOut()}>
               Sign out ({principal.username})
@@ -254,7 +367,63 @@ export function App() {
           </section>
         )}
 
-        {overview && (
+        {editingWidgets && !kioskMode && (
+          <section className="card" aria-label="Dashboard widget configuration">
+            <h2 style={{ margin: '0 0 0.65rem', fontSize: '1.05rem' }}>Configure Dashboard Widgets</h2>
+            <div className="chip-group" style={{ marginBottom: '0.85rem' }}>
+              {DEFAULT_WIDGETS.map((w) => (
+                <button
+                  key={w.type}
+                  type="button"
+                  aria-pressed={hasWidget(w.type)}
+                  className={`btn btn-chip ${hasWidget(w.type) ? 'active' : ''}`}
+                  onClick={() => toggleWidget(w.type, w.title)}
+                >
+                  {hasWidget(w.type) ? '✓ ' : '+ '}
+                  {w.title}
+                </button>
+              ))}
+            </div>
+            <div className="form-inline">
+              {dashboards.length > 0 && (
+                <div className="field" style={{ flex: '0 1 220px' }}>
+                  <label htmlFor="device-dashboard-select">Device Default View</label>
+                  <select
+                    id="device-dashboard-select"
+                    value={activeDashboardId}
+                    onChange={(e) => handleSelectDashboard(e.target.value)}
+                  >
+                    <option value="">Default All Widgets</option>
+                    {dashboards.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {isAdmin && (
+                <form onSubmit={handleSaveDashboard} className="form-inline" style={{ flex: '1 1 260px' }}>
+                  <div className="field" style={{ flex: '1 1 180px' }}>
+                    <label htmlFor="new-dashboard-name">Save Layout As</label>
+                    <input
+                      id="new-dashboard-name"
+                      placeholder="e.g. Wall Display or Study View"
+                      value={newDashboardName}
+                      onChange={(e) => setNewDashboardName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <button type="submit" className="btn btn-primary">
+                    Save Dashboard
+                  </button>
+                </form>
+              )}
+            </div>
+          </section>
+        )}
+
+        {overview && hasWidget('indoor_summary') && (
           <section className="card summary-banner" aria-label="Whole-house indoor climate summary">
             <div className="summary-metric">
               <span className="summary-label">Indoor Average</span>
@@ -291,54 +460,74 @@ export function App() {
           </section>
         )}
 
-        <section aria-labelledby="spaces-heading">
-          <h2 id="spaces-heading" className="sr-only">
-            Measurement Spaces
-          </h2>
-          {overview && overview.spaces.length === 0 ? (
-            <div className="card">
-              <p className="summary-label">No measurement spaces configured yet.</p>
-            </div>
-          ) : (
-            <div className="spaces-grid">
-              {overview?.spaces.map((space) => (
-                <SpaceCard
-                  key={space.id}
-                  space={space}
-                  selectedForChart={selectedSpaceIds.includes(space.id)}
-                  onToggleChart={toggleChartSpace}
-                  canDelete={isAdmin && !kioskMode}
-                  onDelete={handleDeleteSpace}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        {hasWidget('spaces_grid') && (
+          <section aria-labelledby="spaces-heading">
+            <h2 id="spaces-heading" className="sr-only">
+              Measurement Spaces
+            </h2>
+            {overview && overview.spaces.length === 0 ? (
+              <div className="card">
+                <p className="summary-label">No measurement spaces configured yet.</p>
+              </div>
+            ) : (
+              <div className="spaces-grid">
+                {overview?.spaces.map((space) => (
+                  <SpaceCard
+                    key={space.id}
+                    space={space}
+                    selectedForChart={selectedSpaceIds.includes(space.id)}
+                    onToggleChart={toggleChartSpace}
+                    canDelete={isAdmin && !kioskMode}
+                    onDelete={handleDeleteSpace}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
-        <section className="card" aria-label="Temperature history comparison">
-          <div className="chart-controls">
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Temperature History &amp; Comparison</h2>
-              <p style={{ margin: '0.15rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                Dashed line indicates outdoor reference. Statistics use time-weighted integration.
-              </p>
-            </div>
-            <div className="chip-group" role="group" aria-label="History time range">
-              {(['24h', '7d', '30d'] as HistoryRange[]).map((r) => (
+        {hasWidget('history_comparison') && (
+          <section className="card" aria-label="Temperature history comparison">
+            <div className="chart-controls">
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Temperature History &amp; Comparison</h2>
+                <p style={{ margin: '0.15rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  Dashed line indicates outdoor reference. Statistics use time-weighted integration.
+                </p>
+              </div>
+              <div className="chip-group" role="group" aria-label="History time range">
+                {(['24h', '7d', '30d'] as HistoryRange[]).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    aria-pressed={range === r}
+                    className={`btn btn-chip ${range === r ? 'active' : ''}`}
+                    onClick={() => setRange(r)}
+                  >
+                    {r}
+                  </button>
+                ))}
                 <button
-                  key={r}
                   type="button"
-                  aria-pressed={range === r}
-                  className={`btn btn-chip ${range === r ? 'active' : ''}`}
-                  onClick={() => setRange(r)}
+                  className="btn btn-chip"
+                  disabled={selectedSpaceIds.length === 0 || exportingCSV}
+                  onClick={() => void handleExportCSV()}
                 >
-                  {r}
+                  {exportingCSV ? 'Exporting…' : 'Export CSV'}
                 </button>
-              ))}
+              </div>
             </div>
-          </div>
-          <TemperatureChart history={history} loading={historyLoading} />
-        </section>
+            <TemperatureChart history={history} loading={historyLoading} />
+          </section>
+        )}
+
+        {overview && hasWidget('sensor_health') && !kioskMode && (
+          <SensorHealthPanel
+            spaces={overview.spaces}
+            isAdmin={isAdmin}
+            onUpdated={() => void loadOverview()}
+          />
+        )}
 
         {isAdmin && !kioskMode && (
           <section className="card" aria-label="Manage measurement spaces">

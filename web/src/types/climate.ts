@@ -81,3 +81,43 @@ export interface HistoryResponse {
   toUtc: string;
   series: HistorySeries[];
 }
+
+export interface Sensor {
+  id: string;
+  spaceId?: string | null;
+  sourceSystem: string;
+  externalDeviceId: string;
+  displayName: string;
+  batteryPercent?: number | null;
+  availability: string;
+  lastSeenAtUtc?: string | null;
+  createdAtUtc: string;
+}
+
+export interface SensorCalibration {
+  id: string;
+  sensorId: string;
+  metricType: string;
+  offsetValue: number;
+  reason: string;
+  validFromUtc: string;
+}
+
+export type WidgetType = 'indoor_summary' | 'spaces_grid' | 'history_comparison' | 'sensor_health';
+
+export interface DashboardWidget {
+  id: string;
+  type: WidgetType;
+  title: string;
+  spaceIds?: string[];
+  range?: string;
+}
+
+export interface Dashboard {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  widgets: DashboardWidget[];
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
