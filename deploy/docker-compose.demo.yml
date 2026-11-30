@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hestia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hestia_demo_password}
+      POSTGRES_DB: ${POSTGRES_DB:-hestia}
+    volumes:
+      - hestia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hestia} -d ${POSTGRES_DB:-hestia}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  hestia-core:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.core
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HESTIA_HTTP_ADDR: ":8080"
+      HESTIA_DATABASE_URL: "postgres://${POSTGRES_USER:-hestia}:${POSTGRES_PASSWORD:-hestia_demo_password}@postgres:5432/${POSTGRES_DB:-hestia}?sslmode=disable"
+      HESTIA_TIMEZONE: "${HESTIA_TIMEZONE:-UTC}"
+      HESTIA_BOOTSTRAP_ADMIN_USERNAME: "${HESTIA_BOOTSTRAP_ADMIN_USERNAME:-admin}"
+      HESTIA_BOOTSTRAP_ADMIN_PASSWORD: "${HESTIA_BOOTSTRAP_ADMIN_PASSWORD:-demo-admin-password-123}"
+      HESTIA_SYNTHETIC_DEMO: "true"
+      HESTIA_SYNTHETIC_INTERVAL_SECONDS: "15"
+      HESTIA_COOKIE_SECURE: "false"
+
+  hestia-web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - hestia-core
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${HESTIA_WEB_PORT:-8080}:8080"
+
+volumes:
+  hestia_pgdata:

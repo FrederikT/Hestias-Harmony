@@ -1,0 +1,147 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/hestias-harmony/hestias-harmony/internal/api"
+	"github.com/hestias-harmony/hestias-harmony/internal/auth"
+	"github.com/hestias-harmony/hestias-harmony/internal/config"
+	"github.com/hestias-harmony/hestias-harmony/internal/ingest"
+	"github.com/hestias-harmony/hestias-harmony/internal/outbound"
+	"github.com/hestias-harmony/hestias-harmony/internal/storage"
+	"github.com/hestias-harmony/hestias-harmony/internal/synthetic"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.New(slog.NewJSONHandler(os.Stderr, nil)).Error("failed to load configuration", "err", err)
+		os.Exit(1)
+	}
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+
+	if cfg.DatabaseURL == "" {
+		logger.Error("HESTIA_DATABASE_URL must be set")
+		os.Exit(1)
+	}
+	if !cfg.CookieSecure && !cfg.SyntheticDemo {
+		logger.Warn("HESTIA_COOKIE_SECURE is false in non-demo mode; enable TLS and HESTIA_COOKIE_SECURE=true in production")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pgRepo, err := storage.NewPostgresRepository(ctx, cfg.DatabaseURL)
+	if err != nil {
+		logger.Error("failed to connect to PostgreSQL", "err", err)
+		os.Exit(1)
+	}
+	defer pgRepo.Close()
+
+	if err := pgRepo.Migrate(ctx); err != nil {
+		logger.Error("failed to apply database migrations", "err", err)
+		os.Exit(1)
+	}
+
+	if err := bootstrapAdmin(ctx, pgRepo, cfg, logger); err != nil {
+		logger.Error("failed to bootstrap admin user", "err", err)
+		os.Exit(1)
+	}
+
+	var bgWG sync.WaitGroup
+
+	// Daily rolling partition maintenance so long-running deployments never fall behind.
+	bgWG.Add(1)
+	go func() {
+		defer bgWG.Done()
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-ticker.C:
+				if err := pgRepo.EnsurePartitions(ctx, now); err != nil {
+					logger.Error("rolling partition maintenance failed", "err", err)
+				}
+			}
+		}
+	}()
+
+	sseHub := api.NewSSEHub()
+	ingestSvc := ingest.NewService(pgRepo, sseHub, outbound.NoopForwarder{})
+
+	if cfg.SyntheticDemo {
+		gen := synthetic.NewGenerator(pgRepo, ingestSvc, logger)
+		if err := gen.SeedIfEmpty(ctx); err != nil {
+			logger.Error("failed to seed synthetic demo data", "err", err)
+			os.Exit(1)
+		}
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			gen.Run(ctx, cfg.SyntheticInterval)
+		}()
+	}
+
+	srv := api.NewServer(cfg, pgRepo, ingestSvc, sseHub, logger)
+	httpServer := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	go func() {
+		logger.Info("hestia-core listening", "addr", cfg.HTTPAddr, "syntheticDemo", cfg.SyntheticDemo)
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("http server error", "err", err)
+			stop()
+		}
+	}()
+
+	<-ctx.Done()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = httpServer.Shutdown(shutdownCtx)
+	bgWG.Wait()
+	logger.Info("hestia-core stopped cleanly")
+}
+
+func bootstrapAdmin(ctx context.Context, repo storage.Repository, cfg config.Config, logger *slog.Logger) error {
+	count, err := repo.CountUsers(ctx)
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+	if cfg.BootstrapAdminPassword == "" {
+		return errors.New("no users exist; set HESTIA_BOOTSTRAP_ADMIN_PASSWORD (min 8 chars) to initialize admin account")
+	}
+	hash, err := auth.HashPassword(cfg.BootstrapAdminPassword)
+	if err != nil {
+		return err
+	}
+	if err := repo.CreateUser(ctx, auth.User{
+		ID:           uuid.New(),
+		Username:     cfg.BootstrapAdminUsername,
+		PasswordHash: hash,
+		Role:         auth.RoleAdmin,
+		CreatedAtUTC: time.Now().UTC(),
+	}); err != nil {
+		return err
+	}
+	logger.Info("bootstrapped initial admin user", "username", cfg.BootstrapAdminUsername)
+	return nil
+}

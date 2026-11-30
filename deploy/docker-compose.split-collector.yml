@@ -1,0 +1,23 @@
+# Split Deployment — Edge Collector (Raspberry Pi 4B ARM64 / AMD64)
+# Pairs with Zigbee2MQTT / local MQTT broker and forwards batches via HTTPS to hestia-core.
+services:
+  hestia-collector:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.collector
+    restart: unless-stopped
+    environment:
+      HESTIA_COLLECTOR_TARGET_URL: ${HESTIA_COLLECTOR_TARGET_URL:?Set HESTIA_COLLECTOR_TARGET_URL in .env}
+      HESTIA_COLLECTOR_TOKEN: ${HESTIA_COLLECTOR_TOKEN:?Set HESTIA_COLLECTOR_TOKEN in .env}
+      HESTIA_COLLECTOR_SPOOL_PATH: /data/collector-spool.db
+      HESTIA_COLLECTOR_SPOOL_MAX_BYTES: ${HESTIA_COLLECTOR_SPOOL_MAX_BYTES:-67108864}
+      HESTIA_COLLECTOR_FLUSH_INTERVAL_SECONDS: ${HESTIA_COLLECTOR_FLUSH_INTERVAL_SECONDS:-10}
+    volumes:
+      - hestia_collector_spool:/data
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+volumes:
+  hestia_collector_spool:

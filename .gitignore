@@ -1,0 +1,39 @@
+# Local planning & prompt documents (kept untracked for clean public-ready repo)
+Anforderungskatalog_v0.5.md
+Architecture_Review.md
+Startprompt.md
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Go build & coverage artifacts
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.html
+
+# Collector local SQLite spool files
+*.db
+*.db-wal
+*.db-shm
+
+# Frontend
+web/node_modules/
+web/dist/
+web/.vite/
+web/coverage/
+web/playwright-report/
+web/test-results/
+
+# IDE & OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

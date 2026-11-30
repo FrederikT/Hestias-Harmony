@@ -1,0 +1,373 @@
+openapi: 3.1.0
+info:
+  title: Hestia's Harmony API
+  version: 0.1.0
+  description: |
+    Self-hosted, vendor-neutral indoor climate analytics and deterministic ventilation advisor API.
+    All timestamps are UTC (RFC 3339). Temperature is the sole mandatory metric; additional metrics
+    are reported dynamically based on sensor capabilities.
+servers:
+  - url: /api/v1
+paths:
+  /healthz:
+    get:
+      summary: Liveness and readiness check
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service is healthy
+  /auth/login:
+    post:
+      summary: Authenticate household user (Admin or User)
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated session created (HttpOnly cookie)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserView"
+        "401":
+          description: Invalid credentials
+  /auth/logout:
+    post:
+      summary: Revoke current user session
+      operationId: logout
+      responses:
+        "204":
+          description: Session revoked
+  /auth/me:
+    get:
+      summary: Get currently authenticated principal
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: Authenticated user or kiosk principal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrincipalView"
+        "401":
+          description: Unauthenticated
+  /spaces:
+    get:
+      summary: List measurement spaces with zone types and latest capability-aware readings
+      operationId: listSpaces
+      responses:
+        "200":
+          description: List of spaces
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SpaceOverview"
+    post:
+      summary: Create a measurement space (Admin only)
+      operationId: createSpace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSpaceRequest"
+      responses:
+        "201":
+          description: Space created
+  /spaces/{spaceId}:
+    patch:
+      summary: Update space metadata, zone type, or outdoor reference (Admin only)
+      operationId: updateSpace
+      parameters:
+        - name: spaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSpaceRequest"
+      responses:
+        "200":
+          description: Space updated
+    delete:
+      summary: Delete a measurement space (Admin only)
+      operationId: deleteSpace
+      parameters:
+        - name: spaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Space deleted
+  /overview:
+    get:
+      summary: Get whole-house indoor summary (strictly excluding outdoor/sheltered outdoor) and space snapshots
+      operationId: getOverview
+      responses:
+        "200":
+          description: Current overview snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseOverview"
+  /history:
+    get:
+      summary: Query time-series observations for one or more spaces
+      operationId: getHistory
+      parameters:
+        - name: spaceIds
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Comma-separated space UUIDs
+        - name: metric
+          in: query
+          required: false
+          schema:
+            type: string
+            default: temperature
+        - name: range
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["24h", "7d", "30d", "365d", "custom"]
+            default: "24h"
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Time-series points and summary statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryResponse"
+  /ingest/batch:
+    post:
+      summary: Authenticated, idempotent batch sensor reading ingestion
+      operationId: ingestBatch
+      security:
+        - CollectorBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngestBatchRequest"
+      responses:
+        "202":
+          description: Batch accepted and processed idempotently
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestBatchResponse"
+        "401":
+          description: Missing or revoked collector token
+  /events/stream:
+    get:
+      summary: Server-Sent Events stream of live observation updates
+      operationId: streamEvents
+      responses:
+        "200":
+          description: text/event-stream live updates
+  /tokens/collectors:
+    get:
+      summary: List collector credentials (Admin only)
+      operationId: listCollectorTokens
+      responses:
+        "200":
+          description: Collector tokens (hashes/prefixes only, never plaintext)
+    post:
+      summary: Create a revocable collector token (Admin only)
+      operationId: createCollectorToken
+      responses:
+        "201":
+          description: Collector token created (plaintext returned once)
+  /tokens/kiosk:
+    get:
+      summary: List read-only kiosk display tokens (Admin only)
+      operationId: listKioskTokens
+      responses:
+        "200":
+          description: Kiosk tokens
+    post:
+      summary: Create a revocable read-only kiosk token (Admin only)
+      operationId: createKioskToken
+      responses:
+        "201":
+          description: Kiosk token created (plaintext returned once)
+
+components:
+  securitySchemes:
+    CollectorBearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string, format: password }
+    UserView:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        role: { type: string, enum: [admin, user] }
+    PrincipalView:
+      type: object
+      properties:
+        type: { type: string, enum: [user, kiosk] }
+        id: { type: string, format: uuid }
+        username: { type: string }
+        role: { type: string, enum: [admin, user, kiosk] }
+        defaultDashboardId: { type: string, nullable: true }
+    CreateSpaceRequest:
+      type: object
+      required: [name, zoneType]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        zoneType: { type: string, enum: [indoor, sheltered_outdoor, outdoor] }
+        groupName: { type: string, nullable: true }
+        outdoorReferenceSpaceId: { type: string, format: uuid, nullable: true }
+    UpdateSpaceRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        zoneType: { type: string, enum: [indoor, sheltered_outdoor, outdoor] }
+        groupName: { type: string, nullable: true }
+        outdoorReferenceSpaceId: { type: string, format: uuid, nullable: true }
+    MetricReadingView:
+      type: object
+      properties:
+        metricType: { type: string }
+        value: { type: number }
+        rawValue: { type: number }
+        unit: { type: string }
+        observedAtUtc: { type: string, format: date-time }
+        evidenceType: { type: string, enum: [measured, derived, estimated, forecast] }
+        qualityStatus: { type: string, enum: [ok, out_of_range, spike, stale, sensor_conflict] }
+    SpaceOverview:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        zoneType: { type: string, enum: [indoor, sheltered_outdoor, outdoor] }
+        groupName: { type: string, nullable: true }
+        outdoorReferenceSpaceId: { type: string, format: uuid, nullable: true }
+        capabilities:
+          type: array
+          items: { type: string }
+        status: { type: string, enum: [online, stale, offline, no_data] }
+        latestReadings:
+          type: array
+          items:
+            $ref: "#/components/schemas/MetricReadingView"
+        temperatureDeltaVsOutdoorC: { type: number, nullable: true }
+        advisorySummary: { type: string, nullable: true }
+        advisoryEvidenceType: { type: string, enum: [derived, estimated], nullable: true }
+    HouseOverview:
+      type: object
+      properties:
+        generatedAtUtc: { type: string, format: date-time }
+        syntheticDemoMode: { type: boolean }
+        indoorSummary:
+          type: object
+          properties:
+            includedSpaceCount: { type: integer }
+            averageTemperatureC: { type: number, nullable: true }
+            minTemperatureC: { type: number, nullable: true }
+            maxTemperatureC: { type: number, nullable: true }
+            evidenceType: { type: string, enum: [derived] }
+            dataIncomplete: { type: boolean }
+        spaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpaceOverview"
+    HistoryResponse:
+      type: object
+      properties:
+        metric: { type: string }
+        fromUtc: { type: string, format: date-time }
+        toUtc: { type: string, format: date-time }
+        series:
+          type: array
+          items:
+            type: object
+            properties:
+              spaceId: { type: string, format: uuid }
+              spaceName: { type: string }
+              zoneType: { type: string, enum: [indoor, sheltered_outdoor, outdoor] }
+              unit: { type: string }
+              points:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    observedAtUtc: { type: string, format: date-time }
+                    value: { type: number }
+                    rawValue: { type: number }
+                    qualityStatus: { type: string }
+              stats:
+                type: object
+                properties:
+                  min: { type: number, nullable: true }
+                  max: { type: number, nullable: true }
+                  timeWeightedAvg: { type: number, nullable: true }
+                  sampleCount: { type: integer }
+                  dataIncomplete: { type: boolean }
+    IngestBatchRequest:
+      type: object
+      required: [sourceSystem, observations]
+      properties:
+        sourceSystem: { type: string }
+        observations:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [externalDeviceId, observedAtUtc, metricType, rawValue, unit]
+            properties:
+              externalReadingId: { type: string }
+              externalDeviceId: { type: string }
+              observedAtUtc: { type: string, format: date-time }
+              metricType: { type: string }
+              rawValue: { type: number }
+              unit: { type: string }
+              batteryPercent: { type: number, nullable: true }
+              availability: { type: string, enum: [online, offline, unknown] }
+    IngestBatchResponse:
+      type: object
+      properties:
+        accepted: { type: integer }
+        duplicates: { type: integer }
+        rejected: { type: integer }

@@ -1,0 +1,62 @@
+package storage
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/hestias-harmony/hestias-harmony/internal/auth"
+	"github.com/hestias-harmony/hestias-harmony/internal/domain"
+)
+
+var (
+	ErrNotFound  = errors.New("not found")
+	ErrDuplicate = errors.New("duplicate record")
+	ErrConflict  = errors.New("conflict")
+)
+
+// Repository defines the persistence boundary for Hestia Core.
+// Production uses PostgreSQL 18; tests may use the deterministic in-memory store.
+type Repository interface {
+	Ping(ctx context.Context) error
+
+	// Users & Auth
+	CountUsers(ctx context.Context) (int, error)
+	CreateUser(ctx context.Context, user auth.User) error
+	GetUserByUsername(ctx context.Context, username string) (auth.User, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (auth.User, error)
+	CreateSession(ctx context.Context, session auth.Session) error
+	GetSession(ctx context.Context, tokenHash string) (auth.Session, error)
+	DeleteSession(ctx context.Context, tokenHash string) error
+
+	// Collector & Kiosk Tokens
+	CreateCollectorToken(ctx context.Context, token auth.CollectorToken) error
+	ListCollectorTokens(ctx context.Context) ([]auth.CollectorToken, error)
+	GetActiveCollectorTokenByHash(ctx context.Context, tokenHash string) (auth.CollectorToken, error)
+	RevokeCollectorToken(ctx context.Context, id uuid.UUID, revokedAt time.Time) error
+	TouchCollectorToken(ctx context.Context, id uuid.UUID, usedAt time.Time) error
+
+	CreateKioskToken(ctx context.Context, token auth.KioskToken) error
+	ListKioskTokens(ctx context.Context) ([]auth.KioskToken, error)
+	GetActiveKioskTokenByHash(ctx context.Context, tokenHash string) (auth.KioskToken, error)
+	RevokeKioskToken(ctx context.Context, id uuid.UUID, revokedAt time.Time) error
+	TouchKioskToken(ctx context.Context, id uuid.UUID, usedAt time.Time) error
+
+	// Spaces & Sensors
+	CreateSpace(ctx context.Context, space domain.Space) error
+	ListSpaces(ctx context.Context) ([]domain.Space, error)
+	GetSpace(ctx context.Context, id uuid.UUID) (domain.Space, error)
+	UpdateSpace(ctx context.Context, space domain.Space) error
+	DeleteSpace(ctx context.Context, id uuid.UUID) error
+
+	UpsertSensor(ctx context.Context, sensor domain.Sensor) (domain.Sensor, error)
+	ListSensorsBySpace(ctx context.Context, spaceID uuid.UUID) ([]domain.Sensor, error)
+	GetActiveCalibration(ctx context.Context, sensorID uuid.UUID, metric domain.MetricType, atUTC time.Time) (*domain.SensorCalibration, error)
+
+	// Observations
+	InsertObservationIdempotent(ctx context.Context, obs domain.Observation) (inserted bool, err error)
+	GetLatestObservationsBySpace(ctx context.Context, spaceID uuid.UUID) ([]domain.Observation, error)
+	GetAllLatestObservations(ctx context.Context) (map[uuid.UUID][]domain.Observation, error)
+	GetHistory(ctx context.Context, spaceID uuid.UUID, metric domain.MetricType, fromUTC, toUTC time.Time) ([]domain.Observation, error)
+}
