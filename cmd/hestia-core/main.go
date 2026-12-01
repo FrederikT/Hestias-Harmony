@@ -17,6 +17,7 @@ import (
 	"github.com/hestias-harmony/hestias-harmony/internal/config"
 	"github.com/hestias-harmony/hestias-harmony/internal/ingest"
 	"github.com/hestias-harmony/hestias-harmony/internal/outbound"
+	"github.com/hestias-harmony/hestias-harmony/internal/push"
 	"github.com/hestias-harmony/hestias-harmony/internal/reports"
 	"github.com/hestias-harmony/hestias-harmony/internal/storage"
 	"github.com/hestias-harmony/hestias-harmony/internal/synthetic"
@@ -131,6 +132,25 @@ func main() {
 
 	srv := api.NewServer(cfg, pgRepo, ingestSvc, sseHub, logger)
 	srv.SetForwarder(forwarder)
+	if cfg.VAPIDPublicKey != "" || cfg.VAPIDPrivateKey != "" {
+		disp, err := push.NewDispatcher(push.Config{
+			PublicKey:  cfg.VAPIDPublicKey,
+			PrivateKey: cfg.VAPIDPrivateKey,
+			Subject:    cfg.VAPIDSubject,
+			Logger:     logger,
+		}, pgRepo)
+		if err != nil {
+			logger.Error("invalid VAPID Web Push configuration", "err", err)
+			os.Exit(1)
+		}
+		srv.SetPushDispatcher(disp)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			disp.Run(ctx)
+		}()
+		logger.Info("VAPID Web Push delivery enabled")
+	}
 	if cfg.WeatherLat != nil && cfg.WeatherLon != nil && cfg.WeatherProvider != "none" {
 		var prov weather.Provider
 		switch cfg.WeatherProvider {

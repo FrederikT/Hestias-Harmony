@@ -674,7 +674,23 @@ func (p *PostgresRepository) GetAllLatestObservations(ctx context.Context) (map[
 	return result, rows.Err()
 }
 
+func defaultUnitForMetric(metric domain.MetricType) string {
+	switch metric {
+	case domain.MetricTemperature:
+		return "°C"
+	case domain.MetricRelativeHumidity:
+		return "%"
+	case domain.MetricCO2:
+		return "ppm"
+	default:
+		return ""
+	}
+}
+
 func (p *PostgresRepository) GetHistory(ctx context.Context, spaceID uuid.UUID, metric domain.MetricType, fromUTC, toUTC time.Time) ([]domain.Observation, error) {
+	from := fromUTC.UTC()
+	to := toUTC.UTC()
+
 	rows, err := p.pool.Query(ctx,
 		`SELECT id, sensor_id, space_id, collector_id, external_reading_id, metric_type,
 			raw_value, corrected_value, unit, calibration_id, quality_status, evidence_type,
@@ -682,13 +698,13 @@ func (p *PostgresRepository) GetHistory(ctx context.Context, spaceID uuid.UUID, 
 		 FROM observations
 		 WHERE space_id = $1 AND metric_type = $2 AND observed_at_utc >= $3 AND observed_at_utc <= $4
 		 ORDER BY observed_at_utc ASC`,
-		spaceID, string(metric), fromUTC.UTC(), toUTC.UTC(),
+		spaceID, string(metric), from, to,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []domain.Observation
+	var rawObs []domain.Observation
 	for rows.Next() {
 		var o domain.Observation
 		var m, q, e string
@@ -700,7 +716,62 @@ func (p *PostgresRepository) GetHistory(ctx context.Context, spaceID uuid.UUID, 
 		o.MetricType = domain.MetricType(m)
 		o.QualityStatus = domain.QualityStatus(q)
 		o.EvidenceType = domain.EvidenceType(e)
-		out = append(out, o)
+		rawObs = append(rawObs, o)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Fallback to hourly rollups for older ranges where raw observations were pruned by retention (FR-035, NFR-008).
+	rollupEnd := to
+	if len(rawObs) > 0 {
+		rollupEnd = rawObs[0].ObservedAtUTC.UTC().Truncate(time.Hour)
+	}
+	if !rollupEnd.After(from) {
+		return rawObs, nil
+	}
+
+	rRows, err := p.pool.Query(ctx,
+		`SELECT bucket_start_utc, time_weighted_avg
+		 FROM observation_rollups_hourly
+		 WHERE space_id = $1 AND metric_type = $2 AND bucket_start_utc >= $3 AND bucket_start_utc < $4
+		 ORDER BY bucket_start_utc ASC`,
+		spaceID, string(metric), from, rollupEnd,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rRows.Close()
+
+	unit := defaultUnitForMetric(metric)
+	if len(rawObs) > 0 && rawObs[0].Unit != "" {
+		unit = rawObs[0].Unit
+	}
+	var rollups []domain.Observation
+	for rRows.Next() {
+		var bucketStart time.Time
+		var avgVal float64
+		if err := rRows.Scan(&bucketStart, &avgVal); err != nil {
+			return nil, err
+		}
+		spID := spaceID
+		rollups = append(rollups, domain.Observation{
+			SpaceID:        &spID,
+			MetricType:     metric,
+			RawValue:       avgVal,
+			CorrectedValue: avgVal,
+			Unit:           unit,
+			QualityStatus:  domain.QualityOK,
+			EvidenceType:   domain.EvidenceDerived,
+			ObservedAtUTC:  bucketStart.UTC(),
+			IngestedAtUTC:  bucketStart.UTC(),
+		})
+	}
+	if err := rRows.Err(); err != nil {
+		return nil, err
+	}
+	if len(rollups) == 0 {
+		return rawObs, nil
+	}
+	return append(rollups, rawObs...), nil
 }
