@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
+import { useI18n } from '../i18n/I18nContext';
 import type { Sensor, SensorCalibration, SentinelForwarderStatus, SpaceOverview } from '../types/climate';
 
 interface SensorHealthPanelProps {
@@ -9,6 +10,7 @@ interface SensorHealthPanelProps {
 }
 
 export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPanelProps) {
+  const { t } = useI18n();
   const [sensors, setSensors] = useState<Sensor[]>([]);
   const [sentinelStatus, setSentinelStatus] = useState<SentinelForwarderStatus | null>(null);
   const [selectedSensorId, setSelectedSensorId] = useState<string | null>(null);
@@ -119,12 +121,12 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
   }
 
   return (
-    <section className="card" aria-label="Sensor health and calibration provenance">
+    <section className="card" aria-label={t.sensorsTitle}>
       <div className="chart-controls">
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Sensors &amp; Calibration Provenance</h2>
+          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t.sensorsTitle}</h2>
           <p style={{ margin: '0.15rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            Offsets apply to incoming readings while preserving immutable raw values (FR-008, FR-009).
+            {t.sensorsSubtitle}
           </p>
         </div>
       </div>
@@ -141,8 +143,10 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
           }}
         >
           <span>
-            <strong>Persephone&apos;s Sentinel (Optional):</strong>{' '}
-            {sentinelStatus.enabled ? `Enabled (${sentinelStatus.sourceSystem})` : 'Disabled (default)'}
+            <strong>{t.sentinelOptional}:</strong>{' '}
+            {sentinelStatus.enabled
+              ? t.sentinelEnabled(sentinelStatus.sourceSystem ?? 'hestias-harmony')
+              : t.sentinelDisabled}
           </span>
           {sentinelStatus.enabled && (
             <span>
@@ -165,7 +169,7 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
       )}
 
       {sensors.length === 0 ? (
-        <p className="summary-label">No sensors discovered yet.</p>
+        <p className="summary-label">{t.noSensorsYet}</p>
       ) : (
         <div className="chart-stats-grid" style={{ marginTop: 0 }}>
           {sensors.map((sensor) => (
@@ -177,29 +181,31 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
                 </span>
               </div>
               <div className="meta-row">
-                <span>Source: {sensor.sourceSystem}</span>
-                {sensor.batteryPercent != null && <span>Battery: {sensor.batteryPercent.toFixed(0)}%</span>}
+                <span>{t.sourceLabel}: {sensor.sourceSystem}</span>
+                {sensor.batteryPercent != null && (
+                  <span>{t.batteryLabel}: {sensor.batteryPercent.toFixed(0)}%</span>
+                )}
               </div>
               <div className="meta-row">
                 <span>
-                  Last contact:{' '}
-                  {sensor.lastSeenAtUtc ? new Date(sensor.lastSeenAtUtc).toLocaleTimeString() : 'Never'}
+                  {t.lastContact}:{' '}
+                  {sensor.lastSeenAtUtc ? new Date(sensor.lastSeenAtUtc).toLocaleTimeString(t.locale) : t.never}
                 </span>
               </div>
 
               {isAdmin && (
                 <>
                   <div className="field">
-                    <label htmlFor={`assign-${sensor.id}`}>Assigned Space</label>
+                    <label htmlFor={`assign-${sensor.id}`}>{t.assignedSpace}</label>
                     <select
                       id={`assign-${sensor.id}`}
                       value={sensor.spaceId ?? ''}
                       onChange={(e) => void handleAssignSpace(sensor, e.target.value)}
                     >
-                      <option value="">Unassigned</option>
+                      <option value="">{t.unassigned}</option>
                       {spaces.map((sp) => (
                         <option key={sp.id} value={sp.id}>
-                          {sp.name} ({sp.zoneType.replace('_', ' ')})
+                          {sp.name} ({t.zone[sp.zoneType]})
                         </option>
                       ))}
                     </select>
@@ -211,7 +217,7 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
                       disabled={togglingSensorId === sensor.id}
                       onChange={(e) => void handleToggleSentinelForward(sensor, e.target.checked)}
                     />
-                    Forward to Persephone&apos;s Sentinel (opt-in)
+                    {t.forwardToSentinel}
                   </label>
                 </>
               )}
@@ -222,7 +228,7 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
                 aria-pressed={selectedSensorId === sensor.id}
                 onClick={() => setSelectedSensorId((cur) => (cur === sensor.id ? null : sensor.id))}
               >
-                {selectedSensorId === sensor.id ? 'Hide Calibration' : 'Calibration History'}
+                {selectedSensorId === sensor.id ? t.hideCalibration : t.calibrationHistory}
               </button>
             </div>
           ))}
@@ -231,11 +237,11 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
 
       {selectedSensorId && (
         <div style={{ marginTop: '1rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
-          <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem' }}>Calibration Offset History</h3>
+          <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem' }}>{t.calibrationOffsetHistory}</h3>
           {isAdmin && (
             <form onSubmit={handleAddCalibration} className="form-inline" style={{ marginBottom: '0.85rem' }}>
               <div className="field" style={{ flex: '0 1 140px' }}>
-                <label htmlFor="cal-offset">Temp Offset (°C)</label>
+                <label htmlFor="cal-offset">{t.tempOffsetLabel}</label>
                 <input
                   id="cal-offset"
                   type="number"
@@ -248,21 +254,21 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
                 />
               </div>
               <div className="field" style={{ flex: '1 1 220px' }}>
-                <label htmlFor="cal-reason">Reason / Reference</label>
+                <label htmlFor="cal-reason">{t.reasonReferenceLabel}</label>
                 <input
                   id="cal-reason"
-                  placeholder="e.g. Verified against reference thermometer"
+                  placeholder={t.reasonPlaceholder}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />
               </div>
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'Saving…' : 'Save Offset'}
+                {saving ? t.saving : t.saveOffset}
               </button>
             </form>
           )}
           {calibrations.length === 0 ? (
-            <p className="summary-label">No calibration offsets recorded for this sensor (raw = corrected).</p>
+            <p className="summary-label">{t.noCalibrationOffsets}</p>
           ) : (
             <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.85rem' }}>
               {calibrations.map((c) => (
@@ -271,7 +277,7 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
                     {c.offsetValue >= 0 ? '+' : ''}
                     {c.offsetValue.toFixed(2)} °C
                   </strong>{' '}
-                  ({c.metricType}) from {new Date(c.validFromUtc).toLocaleString()} — {c.reason}
+                  ({c.metricType}) · {new Date(c.validFromUtc).toLocaleString(t.locale)} — {c.reason}
                 </li>
               ))}
             </ul>

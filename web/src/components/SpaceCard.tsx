@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { SpaceOverview, ZoneType } from '../types/climate';
+import { useI18n } from '../i18n/I18nContext';
+import type { SpaceOverview } from '../types/climate';
 
 interface SpaceCardProps {
   space: SpaceOverview;
@@ -12,19 +13,6 @@ interface SpaceCardProps {
   onDelete?: (spaceId: string) => Promise<void> | void;
 }
 
-const ZONE_LABELS: Record<ZoneType, string> = {
-  indoor: 'Indoor',
-  sheltered_outdoor: 'Sheltered Outdoor',
-  outdoor: 'Outdoor',
-};
-
-const METRIC_LABELS: Record<string, string> = {
-  temperature: 'Temperature',
-  relative_humidity: 'Relative Humidity',
-  co2: 'CO₂',
-  air_quality: 'Air Quality',
-};
-
 export function SpaceCard({
   space,
   selectedForChart,
@@ -35,6 +23,7 @@ export function SpaceCard({
   canDelete,
   onDelete,
 }: SpaceCardProps) {
+  const { t } = useI18n();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [sessionBusy, setSessionBusy] = useState(false);
@@ -92,9 +81,9 @@ export function SpaceCard({
         <div>
           <h3 className="space-title">{space.name}</h3>
           <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
-            <span className={`badge badge-${space.zoneType}`}>{ZONE_LABELS[space.zoneType]}</span>
+            <span className={`badge badge-${space.zoneType}`}>{t.zone[space.zoneType]}</span>
             <span className={`badge ${space.status === 'online' ? 'badge-accent' : 'badge-warn'}`}>
-              {space.status === 'online' ? 'Live' : space.status.replace('_', ' ')}
+              {t.status[space.status] ?? space.status.replace('_', ' ')}
             </span>
           </div>
         </div>
@@ -107,7 +96,7 @@ export function SpaceCard({
             selectedForChart ? `Remove ${space.name} from chart` : `Compare ${space.name} in chart`
           }
         >
-          {selectedForChart ? 'In chart' : '+ Compare'}
+          {selectedForChart ? t.inChart : t.compare}
         </button>
       </div>
 
@@ -116,21 +105,23 @@ export function SpaceCard({
           <span className="temp-value">
             {tempReading.value.toFixed(1)} {tempReading.unit}
           </span>
-          <span className="badge badge-subtle">{tempReading.evidenceType}</span>
+          <span className="badge badge-subtle">
+            {t.evidence[tempReading.evidenceType] ?? tempReading.evidenceType}
+          </span>
           {tempReading.qualityStatus !== 'ok' && (
             <span className="badge badge-err">
-              Quality: {tempReading.qualityStatus.replaceAll('_', ' ')}
+              {t.qualityLabel}: {tempReading.qualityStatus.replaceAll('_', ' ')}
             </span>
           )}
           {space.temperatureDeltaVsOutdoorC != null && (
             <span className="badge badge-subtle">
-              Δ Outdoor: {space.temperatureDeltaVsOutdoorC >= 0 ? '+' : ''}
+              {t.deltaOutdoor}: {space.temperatureDeltaVsOutdoorC >= 0 ? '+' : ''}
               {space.temperatureDeltaVsOutdoorC.toFixed(1)} °C
             </span>
           )}
         </div>
       ) : (
-        <p className="summary-label">No temperature reading available yet</p>
+        <p className="summary-label">{t.noTempYet}</p>
       )}
 
       {/* Dynamic capability rendering (FR-006): only render metrics actually present */}
@@ -138,7 +129,8 @@ export function SpaceCard({
         <div className="meta-row">
           {additionalReadings.map((r) => (
             <span key={r.metricType} className="badge badge-subtle">
-              {METRIC_LABELS[r.metricType] ?? r.metricType}: {r.value.toFixed(1)} {r.unit} ({r.evidenceType})
+              {t.metric[r.metricType] ?? r.metricType}: {r.value.toFixed(1)} {r.unit} (
+              {t.evidence[r.evidenceType] ?? r.evidenceType})
               {r.qualityStatus !== 'ok' ? ` · ${r.qualityStatus.replace('_', ' ')}` : ''}
             </span>
           ))}
@@ -155,7 +147,7 @@ export function SpaceCard({
                 className={`badge ${st.state === 'optimal' ? 'badge-accent' : 'badge-warn'}`}
                 title={st.explanation}
               >
-                {st.state.replaceAll('_', ' ')}
+                {t.comfortState[st.state] ?? st.state.replaceAll('_', ' ')}
               </span>
             ))}
           </div>
@@ -171,15 +163,11 @@ export function SpaceCard({
         <div className="advisory-box">
           <div className="meta-row" style={{ marginBottom: '0.25rem' }}>
             <strong>
-              {space.ventilation.action === 'ventilate_now'
-                ? 'Ventilate Now'
-                : space.ventilation.action === 'stop_ventilation'
-                  ? 'Stop Ventilation'
-                  : space.ventilation.action === 'avoid_ventilation'
-                    ? 'Avoid Ventilation'
-                    : 'Climate Status'}
+              {t.ventAction[space.ventilation.action] ?? t.ventAction.no_action}
             </strong>
-            <span className="badge badge-subtle">{space.ventilation.evidenceType}</span>
+            <span className="badge badge-subtle">
+              {t.evidence[space.ventilation.evidenceType] ?? space.ventilation.evidenceType}
+            </span>
           </div>
           {space.ventilation.reasons.map((reason, idx) => (
             <div key={idx} style={{ marginTop: idx > 0 ? '0.25rem' : 0 }}>
@@ -197,9 +185,11 @@ export function SpaceCard({
         space.advisorySummary && (
           <div className="advisory-box">
             <div className="meta-row" style={{ marginBottom: '0.25rem' }}>
-              <strong>Advisory</strong>
+              <strong>{t.advisory}</strong>
               {space.advisoryEvidenceType && (
-                <span className="badge badge-subtle">{space.advisoryEvidenceType}</span>
+                <span className="badge badge-subtle">
+                  {t.evidence[space.advisoryEvidenceType] ?? space.advisoryEvidenceType}
+                </span>
               )}
             </div>
             {space.advisorySummary}
@@ -212,10 +202,10 @@ export function SpaceCard({
         <div className="meta-row">
           {space.activeSession ? (
             <span className="badge badge-warn">
-              Ventilating · {formatDuration(elapsedSec)}
+              {t.ventilating} · {formatDuration(elapsedSec)}
             </span>
           ) : (
-            <span>No active ventilation session</span>
+            <span>{t.noActiveSession}</span>
           )}
           <button
             type="button"
@@ -224,10 +214,10 @@ export function SpaceCard({
             onClick={() => void handleSessionAction()}
           >
             {sessionBusy
-              ? 'Updating…'
+              ? t.updating
               : space.activeSession
-                ? 'Stop Session'
-                : 'Start Ventilation'}
+                ? t.stopSession
+                : t.startVentilation}
           </button>
         </div>
       )}
@@ -235,8 +225,8 @@ export function SpaceCard({
       <div className="meta-row">
         <span>
           {tempReading
-            ? `Updated ${new Date(tempReading.observedAtUtc).toLocaleTimeString()}`
-            : 'Awaiting sensor data'}
+            ? t.updatedAt(new Date(tempReading.observedAtUtc).toLocaleTimeString(t.locale))
+            : t.awaitingSensorData}
         </span>
         {canDelete && onDelete && (
           <div style={{ display: 'flex', gap: '0.35rem' }}>
@@ -248,7 +238,7 @@ export function SpaceCard({
                   disabled={deleting}
                   onClick={() => void handleConfirmDelete()}
                 >
-                  {deleting ? 'Removing…' : 'Confirm remove'}
+                  {deleting ? t.removing : t.confirmRemove}
                 </button>
                 <button
                   type="button"
@@ -256,7 +246,7 @@ export function SpaceCard({
                   disabled={deleting}
                   onClick={() => setConfirmingDelete(false)}
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
               </>
             ) : (
@@ -264,9 +254,9 @@ export function SpaceCard({
                 type="button"
                 className="btn btn-chip"
                 onClick={() => setConfirmingDelete(true)}
-                aria-label={`Remove ${space.name}`}
+                aria-label={`${t.remove} ${space.name}`}
               >
-                Remove
+                {t.remove}
               </button>
             )}
           </div>

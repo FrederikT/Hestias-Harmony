@@ -8,6 +8,8 @@ import { NotificationInbox } from './components/NotificationInbox';
 import { SensorHealthPanel } from './components/SensorHealthPanel';
 import { SpaceCard } from './components/SpaceCard';
 import { TemperatureChart } from './components/TemperatureChart';
+import { ThemeIconButton } from './components/ThemeIconButton';
+import { useI18n } from './i18n/I18nContext';
 import type {
   Dashboard,
   DashboardWidget,
@@ -31,6 +33,7 @@ const DEFAULT_WIDGETS: DashboardWidget[] = [
 const DEVICE_DASHBOARD_KEY = 'hestia_device_default_dashboard';
 
 export function App() {
+  const { lang, toggleLang, t } = useI18n();
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = window.localStorage.getItem('hestia_theme');
     if (saved === 'light' || saved === 'dark') return saved;
@@ -313,6 +316,8 @@ export function App() {
   if (!principal) {
     return (
       <LoginView
+        theme={theme}
+        onToggleTheme={() => setTheme((cur) => (cur === 'light' ? 'dark' : 'light'))}
         onAuthenticated={(p) => {
           setPrincipal(p);
           setKioskMode(p.type === 'kiosk');
@@ -322,6 +327,12 @@ export function App() {
   }
 
   const isAdmin = principal.type === 'user' && principal.role === 'admin';
+  const widgetLabels: Record<WidgetType, string> = {
+    indoor_summary: t.widgetIndoorSummary,
+    spaces_grid: t.widgetSpacesGrid,
+    history_comparison: t.widgetHistoryComparison,
+    sensor_health: t.widgetSensorHealth,
+  };
 
   return (
     <div className={`app-shell ${kioskMode ? 'kiosk-mode' : ''}`}>
@@ -330,10 +341,10 @@ export function App() {
           <img src="/logo.png" alt="Hestia's Harmony" width={34} height={34} style={{ borderRadius: '50%' }} />
           <h1>Hestia&apos;s Harmony</h1>
           {overview?.syntheticDemoMode && (
-            <span className="badge badge-warn">Synthetic Temp-Only Demo</span>
+            <span className="badge badge-warn">{t.demoBadge}</span>
           )}
           <span className={`badge ${liveConnected ? 'badge-accent' : 'badge-subtle'}`}>
-            {liveConnected ? 'Live SSE' : 'Polling'}
+            {liveConnected ? t.liveSse : t.polling}
           </span>
         </div>
 
@@ -345,16 +356,22 @@ export function App() {
               aria-pressed={editingWidgets}
               onClick={() => setEditingWidgets((v) => !v)}
             >
-              {editingWidgets ? 'Done Editing' : 'Customize Widgets'}
+              {editingWidgets ? t.doneEditing : t.customizeWidgets}
             </button>
           )}
           <button
             type="button"
-            className="btn"
-            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            className="btn btn-chip"
+            onClick={toggleLang}
+            aria-label={t.switchLanguageLabel}
+            title={t.switchLanguageLabel}
           >
-            {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+            {lang.toUpperCase()}
           </button>
+          <ThemeIconButton
+            theme={theme}
+            onToggle={() => setTheme((cur) => (cur === 'light' ? 'dark' : 'light'))}
+          />
           {principal.type !== 'kiosk' && (
             <button
               type="button"
@@ -362,12 +379,12 @@ export function App() {
               aria-pressed={kioskMode}
               onClick={() => setKioskMode((k) => !k)}
             >
-              {kioskMode ? 'Exit Kiosk' : 'Kiosk View'}
+              {kioskMode ? t.exitKiosk : t.kioskView}
             </button>
           )}
           {!kioskMode && (
             <button type="button" className="btn" onClick={() => void handleSignOut()}>
-              Sign out ({principal.username})
+              {t.signOut} ({principal.username})
             </button>
           )}
         </div>
@@ -378,20 +395,20 @@ export function App() {
           <div className="error-banner" role="alert">
             <span>{error}</span>
             <button type="button" className="btn btn-chip" onClick={() => setError(null)}>
-              Dismiss
+              {t.dismiss}
             </button>
           </div>
         )}
 
         {!overview && overviewLoading && (
           <section className="card" aria-busy="true">
-            <p className="summary-label">Loading climate spaces…</p>
+            <p className="summary-label">{t.loadingSpaces}</p>
           </section>
         )}
 
         {editingWidgets && !kioskMode && (
-          <section className="card" aria-label="Dashboard widget configuration">
-            <h2 style={{ margin: '0 0 0.65rem', fontSize: '1.05rem' }}>Configure Dashboard Widgets</h2>
+          <section className="card" aria-label={t.configureWidgetsTitle}>
+            <h2 style={{ margin: '0 0 0.65rem', fontSize: '1.05rem' }}>{t.configureWidgetsTitle}</h2>
             <div className="chip-group" style={{ marginBottom: '0.85rem' }}>
               {DEFAULT_WIDGETS.map((w) => (
                 <button
@@ -402,20 +419,20 @@ export function App() {
                   onClick={() => toggleWidget(w.type, w.title)}
                 >
                   {hasWidget(w.type) ? '✓ ' : '+ '}
-                  {w.title}
+                  {widgetLabels[w.type]}
                 </button>
               ))}
             </div>
             <div className="form-inline">
               {dashboards.length > 0 && (
                 <div className="field" style={{ flex: '0 1 220px' }}>
-                  <label htmlFor="device-dashboard-select">Device Default View</label>
+                  <label htmlFor="device-dashboard-select">{t.deviceDefaultView}</label>
                   <select
                     id="device-dashboard-select"
                     value={activeDashboardId}
                     onChange={(e) => handleSelectDashboard(e.target.value)}
                   >
-                    <option value="">Default All Widgets</option>
+                    <option value="">{t.defaultAllWidgets}</option>
                     {dashboards.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
@@ -427,17 +444,17 @@ export function App() {
               {isAdmin && (
                 <form onSubmit={handleSaveDashboard} className="form-inline" style={{ flex: '1 1 260px' }}>
                   <div className="field" style={{ flex: '1 1 180px' }}>
-                    <label htmlFor="new-dashboard-name">Save Layout As</label>
+                    <label htmlFor="new-dashboard-name">{t.saveDashboard}</label>
                     <input
                       id="new-dashboard-name"
-                      placeholder="e.g. Wall Display or Study View"
+                      placeholder={t.dashboardNamePlaceholder}
                       value={newDashboardName}
                       onChange={(e) => setNewDashboardName(e.target.value)}
                       required
                     />
                   </div>
                   <button type="submit" className="btn btn-primary">
-                    Save Dashboard
+                    {t.saveDashboard}
                   </button>
                 </form>
               )}
@@ -446,37 +463,33 @@ export function App() {
         )}
 
         {overview && hasWidget('indoor_summary') && (
-          <section className="card summary-banner" aria-label="Whole-house indoor climate summary">
+          <section className="card summary-banner" aria-label={t.widgetIndoorSummary}>
             <div className="summary-metric">
-              <span className="summary-label">Indoor Average</span>
+              <span className="summary-label">{t.indoorAverage}</span>
               <span className="summary-value">
                 {overview.indoorSummary.averageTemperatureC != null
                   ? `${overview.indoorSummary.averageTemperatureC.toFixed(1)} °C`
                   : '—'}
               </span>
               <span className="badge badge-subtle">
-                {overview.indoorSummary.evidenceType} · {overview.indoorSummary.includedSpaceCount} indoor
-                {overview.indoorSummary.includedSpaceCount === 1 ? ' space' : ' spaces'}
+                {t.indoorSummaryDerived(overview.indoorSummary.includedSpaceCount)}
               </span>
             </div>
 
             <div className="summary-metric">
-              <span className="summary-label">Indoor Range (Min / Max)</span>
+              <span className="summary-label">{t.indoorRange}</span>
               <span className="summary-value" style={{ fontSize: '1.35rem' }}>
                 {overview.indoorSummary.minTemperatureC != null &&
                 overview.indoorSummary.maxTemperatureC != null
                   ? `${overview.indoorSummary.minTemperatureC.toFixed(1)} – ${overview.indoorSummary.maxTemperatureC.toFixed(1)} °C`
                   : '—'}
               </span>
-              <span className="badge badge-indoor">Outdoor &amp; patio excluded</span>
+              <span className="badge badge-indoor">{t.outdoorExcluded}</span>
             </div>
 
             {overview.indoorSummary.dataIncomplete && (
               <div className="summary-metric">
-                <span className="badge badge-warn">Partial indoor data</span>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  One or more indoor sensors are stale or have no readings.
-                </span>
+                <span className="badge badge-warn">{t.incomplete}</span>
               </div>
             )}
           </section>
@@ -485,11 +498,11 @@ export function App() {
         {hasWidget('spaces_grid') && (
           <section aria-labelledby="spaces-heading">
             <h2 id="spaces-heading" className="sr-only">
-              Measurement Spaces
+              {t.widgetSpacesGrid}
             </h2>
             {overview && overview.spaces.length === 0 ? (
               <div className="card">
-                <p className="summary-label">No measurement spaces configured yet.</p>
+                <p className="summary-label">{t.noIndoorData}</p>
               </div>
             ) : (
               <div className="spaces-grid">
@@ -512,15 +525,15 @@ export function App() {
         )}
 
         {hasWidget('history_comparison') && (
-          <section className="card" aria-label="Temperature history comparison">
+          <section className="card" aria-label={t.historyTitle}>
             <div className="chart-controls">
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Temperature History &amp; Comparison</h2>
+                <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t.historyTitle}</h2>
                 <p style={{ margin: '0.15rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Dashed line indicates outdoor reference. Statistics use time-weighted integration.
+                  {t.historySubtitle}
                 </p>
               </div>
-              <div className="chip-group" role="group" aria-label="History time range">
+              <div className="chip-group" role="group" aria-label={t.historyTitle}>
                 {(['24h', '7d', '30d'] as HistoryRange[]).map((r) => (
                   <button
                     key={r}
@@ -538,7 +551,7 @@ export function App() {
                   disabled={selectedSpaceIds.length === 0 || exportingCSV}
                   onClick={() => void handleExportCSV()}
                 >
-                  {exportingCSV ? 'Exporting…' : 'Export CSV'}
+                  {exportingCSV ? t.exporting : t.exportCsv}
                 </button>
               </div>
             </div>
@@ -569,33 +582,33 @@ export function App() {
         )}
 
         {isAdmin && !kioskMode && (
-          <section className="card" aria-label="Manage measurement spaces">
-            <h2 style={{ margin: '0 0 0.85rem', fontSize: '1.05rem' }}>Add Measurement Space</h2>
+          <section className="card" aria-label={t.addSpaceTitle}>
+            <h2 style={{ margin: '0 0 0.85rem', fontSize: '1.05rem' }}>{t.addSpaceTitle}</h2>
             <form onSubmit={handleCreateSpace} className="form-inline">
               <div className="field" style={{ flex: '1 1 220px' }}>
-                <label htmlFor="new-space-name">Space Name</label>
+                <label htmlFor="new-space-name">{t.spaceNameLabel}</label>
                 <input
                   id="new-space-name"
-                  placeholder="e.g. Guest Room or South Balcony"
+                  placeholder={t.spaceNamePlaceholder}
                   value={newSpaceName}
                   onChange={(e) => setNewSpaceName(e.target.value)}
                   required
                 />
               </div>
               <div className="field" style={{ flex: '0 1 200px' }}>
-                <label htmlFor="new-space-zone">Zone Type</label>
+                <label htmlFor="new-space-zone">{t.zoneTypeLabel}</label>
                 <select
                   id="new-space-zone"
                   value={newSpaceZone}
                   onChange={(e) => setNewSpaceZone(e.target.value as ZoneType)}
                 >
-                  <option value="indoor">Indoor</option>
-                  <option value="sheltered_outdoor">Sheltered Outdoor</option>
-                  <option value="outdoor">Outdoor</option>
+                  <option value="indoor">{t.zone.indoor}</option>
+                  <option value="sheltered_outdoor">{t.zone.sheltered_outdoor}</option>
+                  <option value="outdoor">{t.zone.outdoor}</option>
                 </select>
               </div>
               <button type="submit" className="btn btn-primary" disabled={creatingSpace}>
-                {creatingSpace ? 'Adding…' : 'Add Space'}
+                {creatingSpace ? t.adding : t.addSpaceBtn}
               </button>
             </form>
           </section>

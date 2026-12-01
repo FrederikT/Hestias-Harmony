@@ -1,12 +1,17 @@
 import { FormEvent, useState } from 'react';
 import { apiClient, setStoredKioskToken } from '../api/client';
+import { useI18n } from '../i18n/I18nContext';
 import type { Principal } from '../types/climate';
+import { ThemeIconButton } from './ThemeIconButton';
 
 interface LoginViewProps {
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onAuthenticated: (principal: Principal) => void;
 }
 
-export function LoginView({ onAuthenticated }: LoginViewProps) {
+export function LoginView({ theme, onToggleTheme, onAuthenticated }: LoginViewProps) {
+  const { lang, toggleLang, t } = useI18n();
   const [mode, setMode] = useState<'account' | 'kiosk'>('account');
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
@@ -24,7 +29,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
       const principal = await apiClient.getMe();
       onAuthenticated(principal);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sign-in failed');
+      setError(err instanceof Error ? err.message : t.signInFailed);
     } finally {
       setSubmitting(false);
     }
@@ -40,7 +45,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
       onAuthenticated(principal);
     } catch (err) {
       setStoredKioskToken('');
-      setError(err instanceof Error ? err.message : 'Invalid kiosk token');
+      setError(err instanceof Error ? err.message : t.invalidKioskToken);
     } finally {
       setSubmitting(false);
     }
@@ -49,21 +54,35 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
   return (
     <main className="login-wrapper">
       <section className="card login-card" aria-labelledby="login-heading">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <img
-            src="/logo.png"
-            alt="Hestia's Harmony"
-            width={52}
-            height={52}
-            style={{ borderRadius: '50%', flexShrink: 0 }}
-          />
-          <div>
-            <h1 id="login-heading" style={{ margin: 0, fontSize: '1.4rem' }}>
-              Hestia&apos;s Harmony
-            </h1>
-            <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              Self-hosted indoor climate analytics &amp; explainable ventilation advisor.
-            </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+            <img
+              src="/logo.png"
+              alt="Hestia's Harmony"
+              width={52}
+              height={52}
+              style={{ borderRadius: '50%', flexShrink: 0 }}
+            />
+            <div>
+              <h1 id="login-heading" style={{ margin: 0, fontSize: '1.4rem' }}>
+                Hestia&apos;s Harmony
+              </h1>
+              <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                {t.tagline}
+              </p>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn btn-chip"
+              onClick={toggleLang}
+              aria-label={t.switchLanguageLabel}
+              title={t.switchLanguageLabel}
+            >
+              {lang.toUpperCase()}
+            </button>
+            <ThemeIconButton theme={theme} onToggle={onToggleTheme} />
           </div>
         </div>
 
@@ -77,7 +96,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
               setError(null);
             }}
           >
-            Household Account
+            {t.householdAccount}
           </button>
           <button
             type="button"
@@ -88,7 +107,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
               setError(null);
             }}
           >
-            Read-Only Wall Display
+            {t.readOnlyWallDisplay}
           </button>
         </div>
 
@@ -101,7 +120,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
         {mode === 'account' ? (
           <form onSubmit={handleAccountLogin} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             <div className="field">
-              <label htmlFor="username">Username</label>
+              <label htmlFor="username">{t.username}</label>
               <input
                 id="username"
                 name="username"
@@ -112,7 +131,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
               />
             </div>
             <div className="field">
-              <label htmlFor="password">Password</label>
+              <label htmlFor="password">{t.password}</label>
               <input
                 id="password"
                 name="password"
@@ -124,13 +143,13 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
               />
             </div>
             <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Signing in…' : 'Sign in'}
+              {submitting ? t.signingIn : t.signIn}
             </button>
           </form>
         ) : (
           <form onSubmit={handleKioskConnect} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             <div className="field">
-              <label htmlFor="kiosk-token">Kiosk Display Token</label>
+              <label htmlFor="kiosk-token">{t.kioskDisplayToken}</label>
               <input
                 id="kiosk-token"
                 name="kioskToken"
@@ -142,7 +161,7 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
               />
             </div>
             <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Connecting…' : 'Connect Display'}
+              {submitting ? t.connecting : t.connectDisplay}
             </button>
           </form>
         )}

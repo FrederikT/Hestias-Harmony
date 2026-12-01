@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
+import { useI18n } from '../i18n/I18nContext';
 import type { SpaceAnalytics, SpaceOverview, WeatherForecastSnapshot } from '../types/climate';
 
 interface ForecastPanelProps {
@@ -7,6 +8,7 @@ interface ForecastPanelProps {
 }
 
 export function ForecastPanel({ spaces }: ForecastPanelProps) {
+  const { t } = useI18n();
   const indoorSpaces = spaces.filter((s) => s.zoneType === 'indoor');
   const [selectedSpaceId, setSelectedSpaceId] = useState(indoorSpaces[0]?.id ?? '');
   const [weather, setWeather] = useState<WeatherForecastSnapshot | null>(null);
@@ -53,24 +55,24 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
   }, [selectedSpaceId]);
 
   return (
-    <section className="card" aria-label="Forecasts, patterns and weather">
+    <section className="card" aria-label={t.forecastTitle}>
       <div className="chart-controls">
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Short-Term Forecast &amp; Patterns</h2>
+          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t.forecastTitle}</h2>
           <p style={{ margin: '0.15rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            Classical deterministic trend + diurnal model (zero generative AI). Uncertainty is explicitly labeled.
+            {t.forecastSubtitle}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
           {weather && (
             <span className={`badge ${weather.status === 'ok' ? 'badge-accent' : 'badge-warn'}`}>
-              Weather ({weather.provider}): {weather.status}
+              {t.weatherLabel} ({weather.provider}): {weather.status}
               {weather.currentTempC != null ? ` · ${weather.currentTempC.toFixed(1)} °C` : ''}
             </span>
           )}
           {indoorSpaces.length > 0 && (
             <select
-              aria-label="Select space for forecast"
+              aria-label={t.forecastTitle}
               value={selectedSpaceId}
               onChange={(e) => setSelectedSpaceId(e.target.value)}
             >
@@ -94,7 +96,7 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
           <div className="meta-row">
             <span>
-              Trend: <strong>{analytics.trendDirection.replaceAll('_', ' ')}</strong>
+              {t.trendLabel}: <strong>{analytics.trendDirection.replaceAll('_', ' ')}</strong>
               {analytics.changeRateCPerHour != null &&
                 ` (${analytics.changeRateCPerHour >= 0 ? '+' : ''}${analytics.changeRateCPerHour.toFixed(2)} °C/h)`}
             </span>
@@ -106,14 +108,14 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
           {(analytics.optimalWindows ?? []).length > 0 && (
             <div className="advisory-box">
               <div className="meta-row" style={{ marginBottom: '0.25rem' }}>
-                <strong>Upcoming Optimal Cooling Windows</strong>
-                <span className="badge badge-subtle">forecast</span>
+                <strong>{t.upcomingCoolingWindows}</strong>
+                <span className="badge badge-subtle">{t.evidence.forecast}</span>
               </div>
               {(analytics.optimalWindows ?? []).map((w, idx) => (
                 <div key={idx} style={{ marginTop: idx > 0 ? '0.3rem' : 0 }}>
-                  {new Date(w.startUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}–
-                  {new Date(w.endUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}: outdoor forecast up to{' '}
-                  {w.expectedDeltaC.toFixed(1)} °C cooler{' '}
+                  {new Date(w.startUtc).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' })}–
+                  {new Date(w.endUtc).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' })}:{' '}
+                  {t.outdoorForecastCooler(w.expectedDeltaC.toFixed(1))}{' '}
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>({w.uncertainty})</span>
                 </div>
               ))}
@@ -125,8 +127,10 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
               {analytics.forecast.slice(0, 6).map((pt) => (
                 <div key={pt.timeUtc} className="stat-tile">
                   <div className="meta-row">
-                    <strong>{new Date(pt.timeUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong>
-                    <span className="badge badge-subtle">{pt.evidenceType}</span>
+                    <strong>{new Date(pt.timeUtc).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' })}</strong>
+                    <span className="badge badge-subtle">
+                      {t.evidence[pt.evidenceType] ?? pt.evidenceType}
+                    </span>
                   </div>
                   <div style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: '0.25rem' }}>
                     {pt.predictedTempC.toFixed(1)} °C{' '}
@@ -136,7 +140,7 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
                   </div>
                   {pt.outdoorTempC != null && (
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                      Outdoor forecast: {pt.outdoorTempC.toFixed(1)} °C
+                      {t.outdoorForecastTemp(pt.outdoorTempC.toFixed(1))}
                     </div>
                   )}
                 </div>
@@ -147,13 +151,13 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
           {analytics.estimatedSessions.length > 0 && (
             <div className="stat-tile">
               <div className="meta-row" style={{ marginBottom: '0.25rem' }}>
-                <strong>Estimated Ventilation Phases</strong>
-                <span className="badge badge-warn">estimated (not sensor-verified)</span>
+                <strong>{t.estimatedVentPhases}</strong>
+                <span className="badge badge-warn">{t.estimatedNotVerified}</span>
               </div>
               {analytics.estimatedSessions.map((ev, i) => (
                 <div key={i} style={{ fontSize: '0.84rem' }}>
-                  {new Date(ev.startedAtUtc).toLocaleTimeString()}–{new Date(ev.endedAtUtc).toLocaleTimeString()}: −
-                  {ev.tempDropC.toFixed(1)} °C ({ev.confidencePct}% confidence) — {ev.disclaimer}
+                  {new Date(ev.startedAtUtc).toLocaleTimeString(t.locale)}–{new Date(ev.endedAtUtc).toLocaleTimeString(t.locale)}: −
+                  {ev.tempDropC.toFixed(1)} °C ({t.confidence(ev.confidencePct)}) — {ev.disclaimer}
                 </div>
               ))}
             </div>
@@ -161,10 +165,10 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
 
           {analytics.anomalies.length > 0 && (
             <div className="stat-tile">
-              <strong>Detected Anomalies ({analytics.anomalies.length})</strong>
+              <strong>{t.detectedAnomalies(analytics.anomalies.length)}</strong>
               {analytics.anomalies.slice(-3).map((a, i) => (
                 <div key={i} style={{ fontSize: '0.84rem', marginTop: '0.2rem' }}>
-                  {new Date(a.observedAtUtc).toLocaleString()}: {a.reason}
+                  {new Date(a.observedAtUtc).toLocaleString(t.locale)}: {a.reason}
                 </div>
               ))}
             </div>

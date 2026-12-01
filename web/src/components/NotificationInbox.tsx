@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
+import { useI18n } from '../i18n/I18nContext';
 import type { NotificationItem } from '../types/climate';
 
 export function NotificationInbox() {
+  const { t } = useI18n();
   const [items, setItems] = useState<NotificationItem[]>([]);
 
   const load = useCallback(async () => {
@@ -32,19 +34,19 @@ export function NotificationInbox() {
   const unreadCount = items.filter((n) => !n.readAtUtc).length;
 
   return (
-    <section className="card" aria-label="Notification history">
+    <section className="card" aria-label={t.notificationsTitle}>
       <div className="chart-controls" style={{ marginBottom: '0.65rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Notifications &amp; Alerts</h2>
-          {unreadCount > 0 && <span className="badge badge-warn">{unreadCount} unread</span>}
+          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t.notificationsTitle}</h2>
+          {unreadCount > 0 && <span className="badge badge-warn">{t.unreadCount(unreadCount)}</span>}
         </div>
         <button type="button" className="btn btn-chip" onClick={() => void load()}>
-          Refresh
+          {t.refresh}
         </button>
       </div>
 
       {items.length === 0 ? (
-        <p className="summary-label">No alerts recorded yet. Dismissed push alerts remain archived here.</p>
+        <p className="summary-label">{t.noAlertsYet}</p>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           {items.slice(0, 10).map((n) => (
@@ -58,22 +60,26 @@ export function NotificationInbox() {
               <div className="meta-row" style={{ marginBottom: '0.2rem' }}>
                 <strong style={{ color: 'var(--text-primary)' }}>{n.title}</strong>
                 <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-                  <span className="badge badge-subtle">{n.evidenceType}</span>
-                  <span>{new Date(n.createdAtUtc).toLocaleTimeString()}</span>
+                  <span className="badge badge-subtle">
+                    {t.evidence[n.evidenceType] ?? n.evidenceType}
+                  </span>
+                  <span>{new Date(n.createdAtUtc).toLocaleTimeString(t.locale)}</span>
                   {!n.readAtUtc && (
                     <button
                       type="button"
                       className="btn btn-chip"
                       onClick={() => void handleMarkRead(n.id)}
                     >
-                      Mark read
+                      {t.markRead}
                     </button>
                   )}
                 </div>
               </div>
               <p style={{ margin: '0.2rem 0', fontSize: '0.85rem' }}>{n.body}</p>
               {n.recommendedAction && (
-                <span className="badge badge-accent">Action: {n.recommendedAction}</span>
+                <span className="badge badge-accent">
+                  {t.actionLabel}: {n.recommendedAction}
+                </span>
               )}
             </div>
           ))}

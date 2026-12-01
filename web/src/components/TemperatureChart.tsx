@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/I18nContext';
 import type { HistoryResponse } from '../types/climate';
 
 interface TemperatureChartProps {
@@ -17,11 +18,12 @@ const SERIES_VARS = [
 const SERIES_DASHES = [undefined, '10 4', '3 3', '8 3 2 3', '14 4'];
 
 export function TemperatureChart({ history, loading }: TemperatureChartProps) {
+  const { t } = useI18n();
   if (loading && !history) {
-    return <p className="summary-label">Loading temperature history…</p>;
+    return <p className="summary-label">{t.loadingHistory}</p>;
   }
   if (!history || history.series.length === 0) {
-    return <p className="summary-label">Select at least one space to display temperature history.</p>;
+    return <p className="summary-label">{t.selectSpaceForChart}</p>;
   }
 
   // Filter out non-ok quality points from the plotted line & Y scale (matches backend stats).
@@ -32,7 +34,7 @@ export function TemperatureChart({ history, loading }: TemperatureChartProps) {
 
   const allPoints = plottedSeries.flatMap((s) => s.validPoints);
   if (allPoints.length === 0) {
-    return <p className="summary-label">No valid observations recorded in the selected time range.</p>;
+    return <p className="summary-label">{t.noValidObservations}</p>;
   }
 
   const width = 820;
@@ -69,7 +71,7 @@ export function TemperatureChart({ history, loading }: TemperatureChartProps) {
 
   const formatTimeTick = (ms: number) => {
     const d = new Date(ms);
-    return d.toLocaleString(undefined, {
+    return d.toLocaleString(t.locale, {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -83,7 +85,7 @@ export function TemperatureChart({ history, loading }: TemperatureChartProps) {
     <div aria-busy={loading}>
       {loading && (
         <p className="summary-label" style={{ margin: '0 0 0.5rem' }}>
-          Updating chart…
+          {t.updatingChart}
         </p>
       )}
       <div className="chart-scroll">
@@ -195,17 +197,17 @@ export function TemperatureChart({ history, loading }: TemperatureChartProps) {
                   />
                 </svg>
                 <span>{s.spaceName}</span>
-                {s.stats.dataIncomplete && <span className="badge badge-warn">Incomplete</span>}
+                {s.stats.dataIncomplete && <span className="badge badge-warn">{t.incomplete}</span>}
               </div>
               <div className="meta-row" style={{ marginTop: '0.35rem' }}>
                 <span>
-                  Time-weighted avg:{' '}
+                  {t.timeWeightedAvg}:{' '}
                   <strong>
                     {s.stats.timeWeightedAvg != null ? `${s.stats.timeWeightedAvg.toFixed(1)} ${s.unit}` : '—'}
                   </strong>
                 </span>
                 <span>
-                  Min/Max:{' '}
+                  {t.minMax}:{' '}
                   {s.stats.min != null && s.stats.max != null
                     ? `${s.stats.min.toFixed(1)} / ${s.stats.max.toFixed(1)} ${s.unit}`
                     : '—'}
