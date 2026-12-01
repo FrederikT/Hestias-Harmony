@@ -1,6 +1,8 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, setStoredKioskToken } from './api/client';
+import { ComfortProfilePanel } from './components/ComfortProfilePanel';
 import { LoginView } from './components/LoginView';
+import { NotificationInbox } from './components/NotificationInbox';
 import { SensorHealthPanel } from './components/SensorHealthPanel';
 import { SpaceCard } from './components/SpaceCard';
 import { TemperatureChart } from './components/TemperatureChart';
@@ -268,6 +270,24 @@ export function App() {
     }
   }
 
+  async function handleStartSession(spaceId: string, goal: string) {
+    try {
+      await apiClient.startSession(spaceId, goal);
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to start ventilation session');
+    }
+  }
+
+  async function handleStopSession(sessionId: string) {
+    try {
+      await apiClient.stopSession(sessionId);
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to stop ventilation session');
+    }
+  }
+
   async function handleExportCSV() {
     if (selectedSpaceIds.length === 0 || exportingCSV) return;
     setExportingCSV(true);
@@ -477,6 +497,9 @@ export function App() {
                     space={space}
                     selectedForChart={selectedSpaceIds.includes(space.id)}
                     onToggleChart={toggleChartSpace}
+                    canManageSessions={principal.type === 'user' && !kioskMode}
+                    onStartSession={handleStartSession}
+                    onStopSession={handleStopSession}
                     canDelete={isAdmin && !kioskMode}
                     onDelete={handleDeleteSpace}
                   />
@@ -523,6 +546,16 @@ export function App() {
 
         {overview && hasWidget('sensor_health') && !kioskMode && (
           <SensorHealthPanel
+            spaces={overview.spaces}
+            isAdmin={isAdmin}
+            onUpdated={() => void loadOverview()}
+          />
+        )}
+
+        {principal.type === 'user' && !kioskMode && <NotificationInbox />}
+
+        {overview && !kioskMode && (
+          <ComfortProfilePanel
             spaces={overview.spaces}
             isAdmin={isAdmin}
             onUpdated={() => void loadOverview()}

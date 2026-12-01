@@ -77,7 +77,7 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/healthz", s.handleHealthz)
-	s.mux.HandleFunc("POST /api/v1/auth/login", s.requireJSONContentType(s.handleLogin))
+	s.mux.HandleFunc("POST /api/v1/auth/login", s.csrfProtect(s.requireJSONContentType(s.handleLogin)))
 	s.mux.HandleFunc("POST /api/v1/auth/logout", s.csrfProtect(s.handleLogout))
 	s.mux.HandleFunc("GET /api/v1/auth/me", s.requireReadAuth(s.handleMe))
 
@@ -98,6 +98,20 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/dashboards", s.requireReadAuth(s.handleListDashboards))
 	s.mux.HandleFunc("POST /api/v1/dashboards", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleSaveDashboard))))
 	s.mux.HandleFunc("DELETE /api/v1/dashboards/{dashboardId}", s.csrfProtect(s.requireAdmin(s.handleDeleteDashboard)))
+
+	// Comfort profiles, ventilation sessions, notifications & Web Push (M3)
+	s.mux.HandleFunc("GET /api/v1/comfort-profiles", s.requireReadAuth(s.handleListComfortProfiles))
+	s.mux.HandleFunc("POST /api/v1/comfort-profiles", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleSaveComfortProfile))))
+	s.mux.HandleFunc("DELETE /api/v1/comfort-profiles/{profileId}", s.csrfProtect(s.requireAdmin(s.handleDeleteComfortProfile)))
+
+	s.mux.HandleFunc("GET /api/v1/sessions", s.requireReadAuth(s.handleListSessions))
+	s.mux.HandleFunc("POST /api/v1/sessions/start", s.csrfProtect(s.requireJSONContentType(s.requireUser(s.handleStartSession))))
+	s.mux.HandleFunc("POST /api/v1/sessions/{sessionId}/stop", s.csrfProtect(s.requireUser(s.handleStopSession)))
+
+	s.mux.HandleFunc("GET /api/v1/notifications", s.requireUser(s.handleListNotifications))
+	s.mux.HandleFunc("POST /api/v1/notifications/{notificationId}/read", s.csrfProtect(s.requireUser(s.handleMarkNotificationRead)))
+	s.mux.HandleFunc("POST /api/v1/push/subscriptions", s.csrfProtect(s.requireJSONContentType(s.requireUser(s.handleSavePushSubscription))))
+	s.mux.HandleFunc("DELETE /api/v1/push/subscriptions", s.csrfProtect(s.requireJSONContentType(s.requireUser(s.handleDeletePushSubscription))))
 
 	// Admin-only space & token management
 	s.mux.HandleFunc("POST /api/v1/spaces", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleCreateSpace))))
@@ -148,7 +162,7 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 func (s *Server) requireJSONContentType(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ct := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
-		if ct != "" && !strings.HasPrefix(ct, "application/json") {
+		if !strings.HasPrefix(ct, "application/json") {
 			writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
 			return
 		}
@@ -937,26 +951,87 @@ func (s *Server) buildSpaceOverviews(ctx context.Context) ([]domain.SpaceOvervie
 		})
 	}
 
+	allProfiles, _ := s.repo.ListComfortProfiles(ctx, nil)
+	profilesBySpace := make(map[uuid.UUID][]domain.ComfortProfile)
+	for _, p := range allProfiles {
+		profilesBySpace[p.SpaceID] = append(profilesBySpace[p.SpaceID], p)
+	}
+	readingsBySpace := make(map[uuid.UUID][]domain.MetricReadingView, len(overviews))
+	for _, ov := range overviews {
+		readingsBySpace[ov.ID] = ov.LatestReadings
+	}
+
+	nowLocal := now
+	if s.cfg.Location != nil {
+		nowLocal = now.In(s.cfg.Location)
+	}
+
 	for i := range overviews {
 		sp := &overviews[i]
 		if sp.ZoneType != domain.ZoneIndoor {
 			continue
 		}
-		indoorTemp, ok := latestTempBySpace[sp.ID]
-		if !ok {
-			continue
-		}
-		var outTemp *float64
+
+		activeProfile := domain.SelectActiveProfile(profilesBySpace[sp.ID], nowLocal)
+		sp.Comfort = domain.EvaluateComfort(sp.LatestReadings, activeProfile, sp.ZoneType)
+
+		activeSession, _ := s.repo.GetActiveVentilationSession(ctx, sp.ID)
+		sp.ActiveSession = activeSession
+
+		var outReadings []domain.MetricReadingView
 		if sp.OutdoorReferenceSpaceID != nil {
-			if ot, exists := latestTempBySpace[*sp.OutdoorReferenceSpaceID]; exists {
-				val := ot
-				outTemp = &val
+			outReadings = readingsBySpace[*sp.OutdoorReferenceSpaceID]
+		}
+		sp.Ventilation = domain.EvaluateVentilation(sp.ZoneType, sp.LatestReadings, outReadings, activeProfile, activeSession)
+
+		if indoorTemp, ok := latestTempBySpace[sp.ID]; ok {
+			var outTemp *float64
+			if sp.OutdoorReferenceSpaceID != nil {
+				if ot, exists := latestTempBySpace[*sp.OutdoorReferenceSpaceID]; exists {
+					val := ot
+					outTemp = &val
+				}
+			}
+			msg, ev, delta := domain.EvaluateTemperatureAdvisory(indoorTemp, outTemp, sp.ZoneType)
+			sp.AdvisorySummary = msg
+			sp.AdvisoryEvidenceType = ev
+			sp.TemperatureDeltaVsOutdoorC = delta
+		}
+
+		// Emit deduplicated, quiet-hour-aware persistent notifications (FR-024, FR-040..043).
+		if sp.Ventilation != nil && !domain.IsInQuietHours(activeProfile, nowLocal) {
+			if sp.Ventilation.Action == domain.ActionStopVentilation && len(sp.Ventilation.Reasons) > 0 {
+				spID := sp.ID
+				_, _ = s.repo.CreateNotificationIfNotRecent(ctx, domain.Notification{
+					ID:                uuid.New(),
+					SpaceID:           &spID,
+					DedupKey:          fmt.Sprintf("vent_stop:%s", sp.ID.String()),
+					Category:          "ventilation_stop",
+					Severity:          "info",
+					Title:             fmt.Sprintf("%s: Consider ending ventilation", sp.Name),
+					Body:              sp.Ventilation.Reasons[0],
+					Reason:            sp.Ventilation.Reasons[0],
+					RecommendedAction: "Stop ventilation session",
+					EvidenceType:      sp.Ventilation.EvidenceType,
+					CreatedAtUTC:      now,
+				}, 30*time.Minute)
+			} else if sp.Ventilation.Action == domain.ActionVentilateNow && sp.Ventilation.Priority >= 70 && len(sp.Ventilation.Reasons) > 0 {
+				spID := sp.ID
+				_, _ = s.repo.CreateNotificationIfNotRecent(ctx, domain.Notification{
+					ID:                uuid.New(),
+					SpaceID:           &spID,
+					DedupKey:          fmt.Sprintf("vent_start:%s", sp.ID.String()),
+					Category:          "ventilation_start",
+					Severity:          "info",
+					Title:             fmt.Sprintf("%s: Favorable ventilation window", sp.Name),
+					Body:              sp.Ventilation.Reasons[0],
+					Reason:            sp.Ventilation.Reasons[0],
+					RecommendedAction: "Start ventilation",
+					EvidenceType:      sp.Ventilation.EvidenceType,
+					CreatedAtUTC:      now,
+				}, 60*time.Minute)
 			}
 		}
-		msg, ev, delta := domain.EvaluateTemperatureAdvisory(indoorTemp, outTemp, sp.ZoneType)
-		sp.AdvisorySummary = msg
-		sp.AdvisoryEvidenceType = ev
-		sp.TemperatureDeltaVsOutdoorC = delta
 	}
 
 	return overviews, nil

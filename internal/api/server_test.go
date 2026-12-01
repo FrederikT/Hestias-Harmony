@@ -166,6 +166,7 @@ func TestAuthenticatedIdempotentIngestAndTokenRevocation(t *testing.T) {
 
 	// Create collector token as admin.
 	createReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/tokens/collectors", bytes.NewReader([]byte(`{"name":"edge-pi-1"}`)))
+	createReq.Header.Set("Content-Type", "application/json")
 	createReq.AddCookie(adminCookie)
 	createResp, err := http.DefaultClient.Do(createReq)
 	if err != nil {
@@ -197,6 +198,7 @@ func TestAuthenticatedIdempotentIngestAndTokenRevocation(t *testing.T) {
 
 	// First batch -> 1 accepted.
 	ing1, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/ingest/batch", bytes.NewReader(payload))
+	ing1.Header.Set("Content-Type", "application/json")
 	ing1.Header.Set("Authorization", "Bearer "+created.RawToken)
 	r1, err := http.DefaultClient.Do(ing1)
 	if err != nil {
@@ -211,6 +213,7 @@ func TestAuthenticatedIdempotentIngestAndTokenRevocation(t *testing.T) {
 
 	// Replay identical batch -> 0 accepted, 1 duplicate (idempotency NFR-007).
 	ing2, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/ingest/batch", bytes.NewReader(payload))
+	ing2.Header.Set("Content-Type", "application/json")
 	ing2.Header.Set("Authorization", "Bearer "+created.RawToken)
 	r2, err := http.DefaultClient.Do(ing2)
 	if err != nil {
@@ -236,6 +239,7 @@ func TestAuthenticatedIdempotentIngestAndTokenRevocation(t *testing.T) {
 	}
 
 	ing3, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/ingest/batch", bytes.NewReader(payload))
+	ing3.Header.Set("Content-Type", "application/json")
 	ing3.Header.Set("Authorization", "Bearer "+created.RawToken)
 	r3, err := http.DefaultClient.Do(ing3)
 	if err != nil {
@@ -395,5 +399,115 @@ func TestM2_CalibrationDashboardsAndCSVExport(t *testing.T) {
 	}
 	if ct := csvResp.Header.Get("Content-Type"); ct != "text/csv; charset=utf-8" {
 		t.Fatalf("unexpected CSV content-type: %q", ct)
+	}
+}
+
+func TestM3_ComfortProfilesVentilationSessionsAndNotifications(t *testing.T) {
+	ts, repo, adminCookie := setupTestServer(t)
+
+	spaces, _ := repo.ListSpaces(context.Background())
+	var indoorID, outdoorID uuid.UUID
+	for _, sp := range spaces {
+		if sp.ZoneType == domain.ZoneIndoor && indoorID == uuid.Nil {
+			indoorID = sp.ID
+		}
+		if sp.ZoneType == domain.ZoneOutdoor && outdoorID == uuid.Nil {
+			outdoorID = sp.ID
+		}
+	}
+
+	// 1. Create a comfort profile for an indoor space (UC-02) and reject outdoor space.
+	profBody := `{"spaceId":"` + indoorID.String() + `","name":"Cool Room","season":"all","startTimeLocal":"00:00","endTimeLocal":"23:59","tempMinC":16.0,"tempMaxC":18.0,"priority":20}`
+	pReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/comfort-profiles", bytes.NewReader([]byte(profBody)))
+	pReq.Header.Set("Content-Type", "application/json")
+	pReq.AddCookie(adminCookie)
+	pResp, err := http.DefaultClient.Do(pReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pResp.Body.Close()
+	if pResp.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 comfort profile, got %d", pResp.StatusCode)
+	}
+
+	// Outdoor space must be rejected for comfort profiles.
+	badProf := `{"spaceId":"` + outdoorID.String() + `","name":"Bad","tempMinC":10.0,"tempMaxC":20.0}`
+	bpReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/comfort-profiles", bytes.NewReader([]byte(badProf)))
+	bpReq.Header.Set("Content-Type", "application/json")
+	bpReq.AddCookie(adminCookie)
+	bpResp, err := http.DefaultClient.Do(bpReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bpResp.Body.Close()
+	if bpResp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 for outdoor comfort profile, got %d", bpResp.StatusCode)
+	}
+
+	// 2. Start & stop manual ventilation session (UC-03), verifying duplicate active session returns 409.
+	startBody := `{"spaceId":"` + indoorID.String() + `","goal":"cooling"}`
+	sReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/sessions/start", bytes.NewReader([]byte(startBody)))
+	sReq.Header.Set("Content-Type", "application/json")
+	sReq.AddCookie(adminCookie)
+	sResp, err := http.DefaultClient.Do(sReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var started domain.VentilationSession
+	_ = json.NewDecoder(sResp.Body).Decode(&started)
+	sResp.Body.Close()
+	if sResp.StatusCode != http.StatusCreated || started.ID == uuid.Nil {
+		t.Fatalf("expected 201 started session, got status=%d", sResp.StatusCode)
+	}
+
+	// Second concurrent session on same space must fail with 409 Conflict (O-002).
+	sReq2, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/sessions/start", bytes.NewReader([]byte(startBody)))
+	sReq2.Header.Set("Content-Type", "application/json")
+	sReq2.AddCookie(adminCookie)
+	sResp2, err := http.DefaultClient.Do(sReq2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sResp2.Body.Close()
+	if sResp2.StatusCode != http.StatusConflict {
+		t.Fatalf("expected 409 on duplicate active session, got %d", sResp2.StatusCode)
+	}
+
+	// Stop session and check outcome summary.
+	stopReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/sessions/"+started.ID.String()+"/stop", nil)
+	stopReq.AddCookie(adminCookie)
+	stopResp, err := http.DefaultClient.Do(stopReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stopped domain.VentilationSession
+	_ = json.NewDecoder(stopResp.Body).Decode(&stopped)
+	stopResp.Body.Close()
+	if stopResp.StatusCode != http.StatusOK || stopped.EndedAtUTC == nil || stopped.OutcomeSummary == "" {
+		t.Fatalf("expected stopped session with outcome summary, got status=%d session=%+v", stopResp.StatusCode, stopped)
+	}
+
+	// 3. Overview evaluates comfort + ventilation and creates deduplicated notification.
+	ovReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/v1/overview", nil)
+	ovReq.AddCookie(adminCookie)
+	ovResp, err := http.DefaultClient.Do(ovReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ovResp.Body.Close()
+	if ovResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 overview, got %d", ovResp.StatusCode)
+	}
+
+	// Check persistent notification inbox.
+	nReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/v1/notifications", nil)
+	nReq.AddCookie(adminCookie)
+	nResp, err := http.DefaultClient.Do(nReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nResp.Body.Close()
+	if nResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 notifications, got %d", nResp.StatusCode)
 	}
 }

@@ -23,9 +23,13 @@ type MemoryRepository struct {
 	spaces          map[uuid.UUID]domain.Space
 	sensors         map[uuid.UUID]domain.Sensor
 	sensorsByExt    map[string]uuid.UUID
-	calibrations    []domain.SensorCalibration
-	dashboards      map[uuid.UUID]domain.Dashboard
-	observations    []domain.Observation
+	calibrations        []domain.SensorCalibration
+	dashboards          map[uuid.UUID]domain.Dashboard
+	profiles            map[uuid.UUID]domain.ComfortProfile
+	ventilationSessions map[uuid.UUID]domain.VentilationSession
+	notifications       []domain.Notification
+	pushSubs            map[string]domain.PushSubscription
+	observations        []domain.Observation
 	dedupExternal   map[string]struct{}
 	dedupSensorTime map[string]struct{}
 }
@@ -40,7 +44,10 @@ func NewMemoryRepository() *MemoryRepository {
 		spaces:          make(map[uuid.UUID]domain.Space),
 		sensors:         make(map[uuid.UUID]domain.Sensor),
 		sensorsByExt:    make(map[string]uuid.UUID),
-		dashboards:      make(map[uuid.UUID]domain.Dashboard),
+		dashboards:          make(map[uuid.UUID]domain.Dashboard),
+		profiles:            make(map[uuid.UUID]domain.ComfortProfile),
+		ventilationSessions: make(map[uuid.UUID]domain.VentilationSession),
+		pushSubs:            make(map[string]domain.PushSubscription),
 		dedupExternal:   make(map[string]struct{}),
 		dedupSensorTime: make(map[string]struct{}),
 	}

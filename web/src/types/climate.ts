@@ -33,6 +33,90 @@ export interface SpaceOverview {
   temperatureDeltaVsOutdoorC?: number | null;
   advisorySummary?: string | null;
   advisoryEvidenceType?: EvidenceType | null;
+  comfort?: ComfortEvaluation | null;
+  ventilation?: VentilationRecommendation | null;
+  activeSession?: VentilationSession | null;
+}
+
+export interface ComfortSubState {
+  metricType: string;
+  state: string;
+  explanation: string;
+  evidenceType: EvidenceType;
+}
+
+export interface ComfortEvaluation {
+  activeProfileId?: string | null;
+  activeProfileName: string;
+  targetTempMinC: number;
+  targetTempMaxC: number;
+  subStates: ComfortSubState[];
+  evidenceType: EvidenceType;
+}
+
+export interface DehumidificationResult {
+  indoorAbsHumidityGm3: number;
+  outdoorAbsHumidityGm3: number;
+  deltaGm3: number;
+  indoorDewPointC: number;
+  outdoorDewPointC: number;
+  beneficial: boolean;
+  explanation: string;
+}
+
+export interface VentilationRecommendation {
+  action: 'ventilate_now' | 'avoid_ventilation' | 'stop_ventilation' | 'monitor';
+  goals: string[];
+  priority: number;
+  reasons: string[];
+  conflicts?: string[];
+  evidenceType: EvidenceType;
+  psychrometrics?: DehumidificationResult | null;
+}
+
+export interface VentilationSession {
+  id: string;
+  spaceId: string;
+  goal: string;
+  source: 'manual' | 'estimated';
+  startedAtUtc: string;
+  endedAtUtc?: string | null;
+  startTempC?: number | null;
+  endTempC?: number | null;
+  targetTempC?: number | null;
+  goalAchieved?: boolean | null;
+  outcomeSummary: string;
+  evidenceType: EvidenceType;
+}
+
+export interface ComfortProfile {
+  id: string;
+  spaceId: string;
+  name: string;
+  season: 'all' | 'summer' | 'winter' | 'transition';
+  daysOfWeek: string;
+  startTimeLocal: string;
+  endTimeLocal: string;
+  priority: number;
+  tempMinC: number;
+  tempMaxC: number;
+  quietStartLocal?: string | null;
+  quietEndLocal?: string | null;
+  enabled: boolean;
+}
+
+export interface NotificationItem {
+  id: string;
+  spaceId?: string | null;
+  category: string;
+  severity: 'info' | 'warning' | 'urgent';
+  title: string;
+  body: string;
+  reason: string;
+  recommendedAction: string;
+  evidenceType: EvidenceType;
+  readAtUtc?: string | null;
+  createdAtUtc: string;
 }
 
 export interface IndoorSummary {
