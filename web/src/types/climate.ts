@@ -253,7 +253,29 @@ export interface Sensor {
   batteryPercent?: number | null;
   availability: string;
   lastSeenAtUtc?: string | null;
+  sentinelForwardEnabled?: boolean;
+  sentinelExternalDeviceId?: string | null;
   createdAtUtc: string;
+}
+
+export interface SentinelForwarderStatus {
+  enabled: boolean;
+  adapter: string;
+  endpointConfigured: boolean;
+  sourceSystem?: string;
+  queuedReadings: number;
+  sentBatches: number;
+  failedBatches: number;
+  droppedReadings: number;
+  skippedUnsupported: number;
+  accepted: number;
+  duplicates: number;
+  ignored: number;
+  conflicts: number;
+  rejected: number;
+  unknownSensors: number;
+  lastSuccessAtUtc?: string | null;
+  lastError?: string;
 }
 
 export interface SensorCalibration {

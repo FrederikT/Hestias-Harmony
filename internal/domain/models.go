@@ -78,15 +78,17 @@ type Space struct {
 
 // Sensor represents a physical or synthetic sensor bound to a space (FR-007, FR-008).
 type Sensor struct {
-	ID               uuid.UUID  `json:"id"`
-	SpaceID          *uuid.UUID `json:"spaceId,omitempty"`
-	SourceSystem     string     `json:"sourceSystem"`
-	ExternalDeviceID string     `json:"externalDeviceId"`
-	DisplayName      string     `json:"displayName"`
-	BatteryPercent   *float64   `json:"batteryPercent,omitempty"`
-	Availability     string     `json:"availability"`
-	LastSeenAtUTC    *time.Time `json:"lastSeenAtUtc,omitempty"`
-	CreatedAtUTC     time.Time  `json:"createdAtUtc"`
+	ID                       uuid.UUID  `json:"id"`
+	SpaceID                  *uuid.UUID `json:"spaceId,omitempty"`
+	SourceSystem             string     `json:"sourceSystem"`
+	ExternalDeviceID         string     `json:"externalDeviceId"`
+	DisplayName              string     `json:"displayName"`
+	BatteryPercent           *float64   `json:"batteryPercent,omitempty"`
+	Availability             string     `json:"availability"`
+	LastSeenAtUTC            *time.Time `json:"lastSeenAtUtc,omitempty"`
+	SentinelForwardEnabled   bool       `json:"sentinelForwardEnabled"`
+	SentinelExternalDeviceID *string    `json:"sentinelExternalDeviceId,omitempty"`
+	CreatedAtUTC             time.Time  `json:"createdAtUtc"`
 }
 
 // SensorCalibration records versioned offset provenance (FR-009).

@@ -49,13 +49,22 @@ export function LoginView({ onAuthenticated }: LoginViewProps) {
   return (
     <main className="login-wrapper">
       <section className="card login-card" aria-labelledby="login-heading">
-        <div>
-          <h1 id="login-heading" style={{ margin: 0, fontSize: '1.4rem' }}>
-            Hestia&apos;s Harmony
-          </h1>
-          <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Self-hosted indoor climate analytics &amp; explainable ventilation advisor.
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+          <img
+            src="/logo.png"
+            alt="Hestia's Harmony"
+            width={52}
+            height={52}
+            style={{ borderRadius: '50%', flexShrink: 0 }}
+          />
+          <div>
+            <h1 id="login-heading" style={{ margin: 0, fontSize: '1.4rem' }}>
+              Hestia&apos;s Harmony
+            </h1>
+            <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+              Self-hosted indoor climate analytics &amp; explainable ventilation advisor.
+            </p>
+          </div>
         </div>
 
         <div className="chip-group" role="group" aria-label="Authentication mode">

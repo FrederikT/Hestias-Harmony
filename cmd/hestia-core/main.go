@@ -86,8 +86,35 @@ func main() {
 		}
 	}()
 
+	var forwarder outbound.ClimateForwarder = outbound.NoopForwarder{}
+	var sentinelStop context.CancelFunc
+	var sentinelWG sync.WaitGroup
+	if cfg.SentinelEnabled {
+		sf, err := outbound.NewSentinelForwarder(outbound.SentinelConfig{
+			Enabled:           true,
+			BaseURL:           cfg.SentinelURL,
+			APIKey:            cfg.SentinelAPIKey,
+			SourceSystem:      cfg.SentinelSourceSystem,
+			AllowInsecureHTTP: cfg.SentinelAllowInsecureHTTP,
+			Logger:            logger,
+		})
+		if err != nil {
+			logger.Error("invalid Persephone's Sentinel outbound configuration", "err", err)
+			os.Exit(1)
+		}
+		forwarder = sf
+		var forwarderCtx context.Context
+		forwarderCtx, sentinelStop = context.WithCancel(context.Background())
+		sentinelWG.Add(1)
+		go func() {
+			defer sentinelWG.Done()
+			sf.Run(forwarderCtx)
+		}()
+		logger.Info("optional Persephone's Sentinel outbound forwarder enabled", "sourceSystem", cfg.SentinelSourceSystem)
+	}
+
 	sseHub := api.NewSSEHub()
-	ingestSvc := ingest.NewService(pgRepo, sseHub, outbound.NoopForwarder{})
+	ingestSvc := ingest.NewService(pgRepo, sseHub, forwarder)
 
 	if cfg.SyntheticDemo {
 		gen := synthetic.NewGenerator(pgRepo, ingestSvc, logger)
@@ -103,6 +130,7 @@ func main() {
 	}
 
 	srv := api.NewServer(cfg, pgRepo, ingestSvc, sseHub, logger)
+	srv.SetForwarder(forwarder)
 	if cfg.WeatherLat != nil && cfg.WeatherLon != nil && cfg.WeatherProvider != "none" {
 		var prov weather.Provider
 		switch cfg.WeatherProvider {
@@ -134,6 +162,10 @@ func main() {
 	defer cancel()
 	_ = httpServer.Shutdown(shutdownCtx)
 	bgWG.Wait()
+	if sentinelStop != nil {
+		sentinelStop()
+		sentinelWG.Wait()
+	}
 	logger.Info("hestia-core stopped cleanly")
 }
 

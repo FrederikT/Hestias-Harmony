@@ -327,7 +327,7 @@ export function App() {
     <div className={`app-shell ${kioskMode ? 'kiosk-mode' : ''}`}>
       <header className="topbar">
         <div className="brand">
-          <img src="/icon.svg" alt="" width={28} height={28} />
+          <img src="/logo.png" alt="Hestia's Harmony" width={34} height={34} style={{ borderRadius: '50%' }} />
           <h1>Hestia&apos;s Harmony</h1>
           {overview?.syntheticDemoMode && (
             <span className="badge badge-warn">Synthetic Temp-Only Demo</span>

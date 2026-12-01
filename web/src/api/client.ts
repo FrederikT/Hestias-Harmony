@@ -9,6 +9,7 @@ import type {
   Principal,
   Sensor,
   SensorCalibration,
+  SentinelForwarderStatus,
   SpaceAnalytics,
   VentilationSession,
   WeatherForecastSnapshot,
@@ -167,6 +168,15 @@ export const apiClient = {
     apiFetch<MonthlyReport>('/api/v1/reports/monthly/generate', {
       method: 'POST',
       body: JSON.stringify(year && month ? { year, month } : {}),
+    }),
+  getSentinelStatus: () => apiFetch<SentinelForwarderStatus>('/api/v1/integrations/sentinel/status'),
+  updateSensorForwarding: (
+    sensorId: string,
+    payload: { sentinelForwardEnabled: boolean; sentinelExternalDeviceId?: string | null },
+  ) =>
+    apiFetch<Sensor>(`/api/v1/sensors/${encodeURIComponent(sensorId)}/forwarding`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
     }),
   downloadCSV: async (spaceIds: string[], range: '24h' | '7d' | '30d'): Promise<void> => {
     const params = new URLSearchParams({

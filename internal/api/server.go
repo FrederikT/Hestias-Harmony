@@ -17,6 +17,7 @@ import (
 	"github.com/hestias-harmony/hestias-harmony/internal/config"
 	"github.com/hestias-harmony/hestias-harmony/internal/domain"
 	"github.com/hestias-harmony/hestias-harmony/internal/ingest"
+	"github.com/hestias-harmony/hestias-harmony/internal/outbound"
 	"github.com/hestias-harmony/hestias-harmony/internal/storage"
 	"github.com/hestias-harmony/hestias-harmony/internal/weather"
 )
@@ -49,6 +50,7 @@ type Server struct {
 	repo       storage.Repository
 	ingestSvc  *ingest.Service
 	weatherSvc *weather.Service
+	forwarder  outbound.ClimateForwarder
 	sseHub     *SSEHub
 	logger     *slog.Logger
 	mux        *http.ServeMux
@@ -61,6 +63,11 @@ type Server struct {
 // SetWeatherService attaches an optional external weather provider service (FR-044, FR-045).
 func (s *Server) SetWeatherService(ws *weather.Service) {
 	s.weatherSvc = ws
+}
+
+// SetForwarder attaches an optional outbound adapter (e.g. Persephone's Sentinel, ADR 0004 / M6).
+func (s *Server) SetForwarder(f outbound.ClimateForwarder) {
+	s.forwarder = f
 }
 
 func NewServer(cfg config.Config, repo storage.Repository, ingestSvc *ingest.Service, sseHub *SSEHub, logger *slog.Logger) *Server {
@@ -98,8 +105,12 @@ func (s *Server) routes() {
 	// Sensors & calibration provenance (FR-008, FR-009)
 	s.mux.HandleFunc("GET /api/v1/sensors", s.requireReadAuth(s.handleListSensors))
 	s.mux.HandleFunc("PATCH /api/v1/sensors/{sensorId}", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleUpdateSensor))))
+	s.mux.HandleFunc("PUT /api/v1/sensors/{sensorId}/forwarding", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleUpdateSensorForwarding))))
 	s.mux.HandleFunc("GET /api/v1/sensors/{sensorId}/calibrations", s.requireReadAuth(s.handleListCalibrations))
 	s.mux.HandleFunc("POST /api/v1/sensors/{sensorId}/calibrations", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleCreateCalibration))))
+
+	// Optional outbound integrations (M6 — Persephone's Sentinel)
+	s.mux.HandleFunc("GET /api/v1/integrations/sentinel/status", s.requireAdmin(s.handleSentinelStatus))
 
 	// Configurable widget dashboards (FR-012, FR-013)
 	s.mux.HandleFunc("GET /api/v1/dashboards", s.requireReadAuth(s.handleListDashboards))

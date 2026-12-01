@@ -386,17 +386,17 @@ func (p *PostgresRepository) UpsertSensor(ctx context.Context, sensor domain.Sen
 		     THEN EXCLUDED.last_seen_at_utc
 		     ELSE sensors.last_seen_at_utc
 		   END
-		 RETURNING id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, created_at_utc`,
+		 RETURNING id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, sentinel_forward_enabled, sentinel_external_device_id, created_at_utc`,
 		sensor.ID, sensor.SpaceID, sensor.SourceSystem, sensor.ExternalDeviceID, sensor.DisplayName,
 		sensor.BatteryPercent, sensor.Availability, sensor.LastSeenAtUTC, sensor.CreatedAtUTC.UTC(),
 	).Scan(&out.ID, &out.SpaceID, &out.SourceSystem, &out.ExternalDeviceID, &out.DisplayName,
-		&out.BatteryPercent, &out.Availability, &out.LastSeenAtUTC, &out.CreatedAtUTC)
+		&out.BatteryPercent, &out.Availability, &out.LastSeenAtUTC, &out.SentinelForwardEnabled, &out.SentinelExternalDeviceID, &out.CreatedAtUTC)
 	return out, err
 }
 
 func (p *PostgresRepository) ListSensors(ctx context.Context) ([]domain.Sensor, error) {
 	rows, err := p.pool.Query(ctx,
-		`SELECT id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, created_at_utc
+		`SELECT id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, sentinel_forward_enabled, sentinel_external_device_id, created_at_utc
 		 FROM sensors ORDER BY display_name ASC`,
 	)
 	if err != nil {
@@ -407,7 +407,7 @@ func (p *PostgresRepository) ListSensors(ctx context.Context) ([]domain.Sensor, 
 	for rows.Next() {
 		var s domain.Sensor
 		if err := rows.Scan(&s.ID, &s.SpaceID, &s.SourceSystem, &s.ExternalDeviceID, &s.DisplayName,
-			&s.BatteryPercent, &s.Availability, &s.LastSeenAtUTC, &s.CreatedAtUTC); err != nil {
+			&s.BatteryPercent, &s.Availability, &s.LastSeenAtUTC, &s.SentinelForwardEnabled, &s.SentinelExternalDeviceID, &s.CreatedAtUTC); err != nil {
 			return nil, err
 		}
 		out = append(out, s)
@@ -417,7 +417,7 @@ func (p *PostgresRepository) ListSensors(ctx context.Context) ([]domain.Sensor, 
 
 func (p *PostgresRepository) ListSensorsBySpace(ctx context.Context, spaceID uuid.UUID) ([]domain.Sensor, error) {
 	rows, err := p.pool.Query(ctx,
-		`SELECT id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, created_at_utc
+		`SELECT id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, sentinel_forward_enabled, sentinel_external_device_id, created_at_utc
 		 FROM sensors WHERE space_id = $1 ORDER BY display_name ASC`, spaceID,
 	)
 	if err != nil {
@@ -428,7 +428,7 @@ func (p *PostgresRepository) ListSensorsBySpace(ctx context.Context, spaceID uui
 	for rows.Next() {
 		var s domain.Sensor
 		if err := rows.Scan(&s.ID, &s.SpaceID, &s.SourceSystem, &s.ExternalDeviceID, &s.DisplayName,
-			&s.BatteryPercent, &s.Availability, &s.LastSeenAtUTC, &s.CreatedAtUTC); err != nil {
+			&s.BatteryPercent, &s.Availability, &s.LastSeenAtUTC, &s.SentinelForwardEnabled, &s.SentinelExternalDeviceID, &s.CreatedAtUTC); err != nil {
 			return nil, err
 		}
 		out = append(out, s)
@@ -443,10 +443,27 @@ func (p *PostgresRepository) UpdateSensorAssignment(ctx context.Context, sensorI
 		 SET space_id = $2,
 		     display_name = CASE WHEN $3 <> '' THEN $3 ELSE display_name END
 		 WHERE id = $1
-		 RETURNING id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, created_at_utc`,
+		 RETURNING id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, sentinel_forward_enabled, sentinel_external_device_id, created_at_utc`,
 		sensorID, spaceID, displayName,
 	).Scan(&out.ID, &out.SpaceID, &out.SourceSystem, &out.ExternalDeviceID, &out.DisplayName,
-		&out.BatteryPercent, &out.Availability, &out.LastSeenAtUTC, &out.CreatedAtUTC)
+		&out.BatteryPercent, &out.Availability, &out.LastSeenAtUTC, &out.SentinelForwardEnabled, &out.SentinelExternalDeviceID, &out.CreatedAtUTC)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Sensor{}, ErrNotFound
+	}
+	return out, err
+}
+
+func (p *PostgresRepository) UpdateSensorForwarding(ctx context.Context, sensorID uuid.UUID, enabled bool, externalDeviceID *string) (domain.Sensor, error) {
+	var out domain.Sensor
+	err := p.pool.QueryRow(ctx,
+		`UPDATE sensors
+		 SET sentinel_forward_enabled = $2,
+		     sentinel_external_device_id = $3
+		 WHERE id = $1
+		 RETURNING id, space_id, source_system, external_device_id, display_name, battery_percent, availability, last_seen_at_utc, sentinel_forward_enabled, sentinel_external_device_id, created_at_utc`,
+		sensorID, enabled, externalDeviceID,
+	).Scan(&out.ID, &out.SpaceID, &out.SourceSystem, &out.ExternalDeviceID, &out.DisplayName,
+		&out.BatteryPercent, &out.Availability, &out.LastSeenAtUTC, &out.SentinelForwardEnabled, &out.SentinelExternalDeviceID, &out.CreatedAtUTC)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Sensor{}, ErrNotFound
 	}
