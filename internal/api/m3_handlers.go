@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/netip"
-	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hestias-harmony/hestias-harmony/internal/auth"
 	"github.com/hestias-harmony/hestias-harmony/internal/domain"
+	"github.com/hestias-harmony/hestias-harmony/internal/push"
 	"github.com/hestias-harmony/hestias-harmony/internal/storage"
 )
 
@@ -434,6 +433,17 @@ func (s *Server) handleMarkNotificationRead(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *Server) handleGetVAPIDPublicKey(w http.ResponseWriter, _ *http.Request) {
+	pubKey := ""
+	if s.pushDisp != nil {
+		pubKey = s.pushDisp.PublicKey()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"enabled":   pubKey != "",
+		"publicKey": pubKey,
+	})
+}
+
 func (s *Server) handleSavePushSubscription(w http.ResponseWriter, r *http.Request) {
 	p, _ := auth.PrincipalFromContext(r.Context())
 	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
@@ -450,8 +460,8 @@ func (s *Server) handleSavePushSubscription(w http.ResponseWriter, r *http.Reque
 	}
 	p256dh := strings.TrimSpace(req.Keys.P256DH)
 	authKey := strings.TrimSpace(req.Keys.Auth)
-	if !isSafePushEndpoint(req.Endpoint) || len(p256dh) < 16 || len(p256dh) > 256 || len(authKey) < 16 || len(authKey) > 128 {
-		writeError(w, http.StatusBadRequest, "valid HTTPS push endpoint and VAPID keys required")
+	if !push.ValidateEndpoint(req.Endpoint) || !push.ValidateSubscriberKeys(p256dh, authKey) {
+		writeError(w, http.StatusBadRequest, "valid HTTPS push endpoint and RFC 8291 VAPID keys required")
 		return
 	}
 	sub := domain.PushSubscription{
@@ -485,46 +495,6 @@ func (s *Server) handleDeletePushSubscription(w http.ResponseWriter, r *http.Req
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-var (
-	cgnatPrefix = netip.MustParsePrefix("100.64.0.0/10")
-	nat64Prefix = netip.MustParsePrefix("64:ff9b::/96")
-	siteLocalV6 = netip.MustParsePrefix("fec0::/10")
-)
-
-// isSafePushEndpoint validates Web Push subscription endpoints against SSRF (OWASP A10).
-func isSafePushEndpoint(raw string) bool {
-	trimmed := strings.TrimSpace(raw)
-	if len(trimmed) == 0 || len(trimmed) > 512 {
-		return false
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil || u.Scheme != "https" || u.User != nil {
-		return false
-	}
-	host := strings.ToLower(strings.TrimSpace(u.Hostname()))
-	if host == "" || strings.Contains(host, "%") {
-		return false
-	}
-	if port := u.Port(); port != "" && port != "443" {
-		return false
-	}
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") ||
-		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") ||
-		strings.HasSuffix(host, ".arpa") {
-		return false
-	}
-	if addr, err := netip.ParseAddr(host); err == nil {
-		addr = addr.Unmap()
-		if !addr.IsGlobalUnicast() || addr.IsLoopback() || addr.IsPrivate() ||
-			addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
-			addr.IsMulticast() || addr.IsUnspecified() ||
-			cgnatPrefix.Contains(addr) || nat64Prefix.Contains(addr) || siteLocalV6.Contains(addr) {
-			return false
-		}
-	}
-	return true
 }
 
 // sanitizeUserAgent strips NUL bytes and invalid UTF-8 and truncates on rune boundaries.

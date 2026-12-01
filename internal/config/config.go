@@ -33,6 +33,9 @@ type Config struct {
 	SentinelAPIKey            string
 	SentinelSourceSystem      string
 	SentinelAllowInsecureHTTP bool
+	VAPIDPublicKey            string
+	VAPIDPrivateKey           string
+	VAPIDSubject              string
 }
 
 // Load parses configuration from environment variables with fail-fast validation.
@@ -115,6 +118,9 @@ func Load() (Config, error) {
 		SentinelAPIKey:            strings.TrimSpace(os.Getenv("HESTIA_SENTINEL_API_KEY")),
 		SentinelSourceSystem:      envOrDefault("HESTIA_SENTINEL_SOURCE_SYSTEM", "hestias-harmony"),
 		SentinelAllowInsecureHTTP: sentinelAllowInsecure,
+		VAPIDPublicKey:            strings.TrimSpace(os.Getenv("HESTIA_VAPID_PUBLIC_KEY")),
+		VAPIDPrivateKey:           strings.TrimSpace(os.Getenv("HESTIA_VAPID_PRIVATE_KEY")),
+		VAPIDSubject:              strings.TrimSpace(os.Getenv("HESTIA_VAPID_SUBJECT")),
 	}, nil
 }
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hestia's Harmony API
-  version: 0.1.0
+  version: 1.0.0
   description: |
     Self-hosted, vendor-neutral indoor climate analytics and deterministic ventilation advisor API.
     All timestamps are UTC (RFC 3339). Temperature is the sole mandatory metric; additional metrics
@@ -224,6 +224,291 @@ paths:
       responses:
         "201":
           description: Kiosk token created (plaintext returned once)
+  /tokens/collectors/{tokenId}:
+    delete:
+      summary: Revoke a collector token (Admin only)
+      operationId: revokeCollectorToken
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Collector token revoked }
+  /tokens/kiosk/{tokenId}:
+    delete:
+      summary: Revoke a read-only kiosk token (Admin only)
+      operationId: revokeKioskToken
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Kiosk token revoked }
+  /export/csv:
+    get:
+      summary: Export RFC 4180 CSV time-series observations with formula-injection sanitization
+      operationId: exportCSV
+      parameters:
+        - name: spaceIds
+          in: query
+          required: true
+          schema: { type: string }
+        - name: metric
+          in: query
+          schema: { type: string, default: temperature }
+        - name: range
+          in: query
+          schema: { type: string, enum: ["24h", "7d", "30d", "365d", "custom"], default: "24h" }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: text/csv attachment
+  /sensors:
+    get:
+      summary: List discovered sensors with assignment, battery, availability, and optional Sentinel opt-in state
+      operationId: listSensors
+      responses:
+        "200": { description: List of sensors }
+  /sensors/{sensorId}:
+    patch:
+      summary: Update sensor space assignment or display name (Admin only)
+      operationId: updateSensor
+      parameters:
+        - name: sensorId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated sensor }
+  /sensors/{sensorId}/forwarding:
+    put:
+      summary: Configure per-sensor opt-in for optional Persephone's Sentinel outbound forwarding (Admin only)
+      operationId: updateSensorForwarding
+      parameters:
+        - name: sensorId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSensorForwardingRequest"
+      responses:
+        "200": { description: Updated sensor forwarding configuration }
+  /sensors/{sensorId}/calibrations:
+    get:
+      summary: List versioned calibration offset provenance for a sensor
+      operationId: listCalibrations
+      parameters:
+        - name: sensorId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Calibration provenance list }
+    post:
+      summary: Append a versioned calibration offset without overwriting raw values (Admin only)
+      operationId: createCalibration
+      parameters:
+        - name: sensorId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Calibration offset recorded }
+  /dashboards:
+    get:
+      summary: List configurable widget dashboards
+      operationId: listDashboards
+      responses:
+        "200": { description: Dashboards list }
+    post:
+      summary: Create or update a configurable widget dashboard (Admin only)
+      operationId: saveDashboard
+      responses:
+        "201": { description: Dashboard saved }
+  /dashboards/{dashboardId}:
+    delete:
+      summary: Delete a dashboard (Admin only)
+      operationId: deleteDashboard
+      parameters:
+        - name: dashboardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Dashboard deleted }
+  /comfort-profiles:
+    get:
+      summary: List room, time-window, and seasonal comfort profiles
+      operationId: listComfortProfiles
+      responses:
+        "200": { description: Comfort profiles list }
+    post:
+      summary: Create or update a comfort profile (Admin only)
+      operationId: saveComfortProfile
+      responses:
+        "201": { description: Comfort profile saved }
+  /comfort-profiles/{profileId}:
+    delete:
+      summary: Delete a comfort profile (Admin only)
+      operationId: deleteComfortProfile
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Comfort profile deleted }
+  /sessions:
+    get:
+      summary: List manual ventilation sessions
+      operationId: listVentilationSessions
+      responses:
+        "200": { description: Ventilation sessions list }
+  /sessions/start:
+    post:
+      summary: Start a manual ventilation session for an indoor space (User/Admin)
+      operationId: startVentilationSession
+      responses:
+        "201": { description: Ventilation session started }
+  /sessions/{sessionId}/stop:
+    post:
+      summary: Stop an active ventilation session and compute observed outcome (User/Admin)
+      operationId: stopVentilationSession
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Ventilation session stopped }
+  /notifications:
+    get:
+      summary: List persistent advisory notifications (User/Admin)
+      operationId: listNotifications
+      responses:
+        "200": { description: Notification inbox items }
+  /notifications/{notificationId}/read:
+    post:
+      summary: Mark a notification as read (User/Admin)
+      operationId: markNotificationRead
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Notification marked read }
+  /push/vapid-public-key:
+    get:
+      summary: Get server VAPID public key for browser Web Push subscription (User/Admin)
+      operationId: getVapidPublicKey
+      responses:
+        "200":
+          description: VAPID enabled state and base64url public key
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+                  publicKey: { type: string }
+  /push/subscriptions:
+    post:
+      summary: Register a browser Web Push subscription (User/Admin)
+      operationId: savePushSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint, keys]
+              properties:
+                endpoint: { type: string, format: uri }
+                keys:
+                  type: object
+                  required: [p256dh, auth]
+                  properties:
+                    p256dh: { type: string }
+                    auth: { type: string }
+      responses:
+        "201": { description: Subscription saved }
+    delete:
+      summary: Remove a browser Web Push subscription (User/Admin)
+      operationId: deletePushSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint: { type: string, format: uri }
+      responses:
+        "204": { description: Subscription deleted }
+  /weather:
+    get:
+      summary: Get optional cached external weather forecast snapshot (Open-Meteo or Bright Sky / DWD)
+      operationId: getWeather
+      responses:
+        "200": { description: Weather forecast snapshot with explicit degradation status }
+  /spaces/{spaceId}/analytics:
+    get:
+      summary: Get deterministic trend, anomaly, estimated ventilation, classical 12h forecast, and cooling windows
+      operationId: getSpaceAnalytics
+      parameters:
+        - name: spaceId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Space analytics snapshot }
+  /reports/monthly:
+    get:
+      summary: List automated and on-demand monthly climate reports (User/Admin)
+      operationId: listMonthlyReports
+      responses:
+        "200": { description: Monthly reports list }
+  /reports/monthly/generate:
+    post:
+      summary: Generate or refresh a monthly climate report (Admin only)
+      operationId: generateMonthlyReport
+      responses:
+        "201": { description: Monthly report generated }
+  /retention:
+    get:
+      summary: Get raw observation and hourly rollup retention settings (Admin only)
+      operationId: getRetentionSettings
+      responses:
+        "200": { description: Retention policy settings }
+    put:
+      summary: Update raw observation and hourly rollup retention settings (Admin only)
+      operationId: updateRetentionSettings
+      responses:
+        "200": { description: Retention policy updated }
+  /integrations/sentinel/status:
+    get:
+      summary: Get non-secret operational telemetry for the optional Persephone's Sentinel outbound adapter (Admin only)
+      operationId: getSentinelStatus
+      responses:
+        "200":
+          description: Outbound forwarder telemetry (never includes API keys or endpoint URLs)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SentinelForwarderStatus"
 
 components:
   securitySchemes:
@@ -250,22 +535,22 @@ components:
         id: { type: string, format: uuid }
         username: { type: string }
         role: { type: string, enum: [admin, user, kiosk] }
-        defaultDashboardId: { type: string, nullable: true }
+        defaultDashboardId: { type: ["string", "null"] }
     CreateSpaceRequest:
       type: object
       required: [name, zoneType]
       properties:
         name: { type: string, minLength: 1, maxLength: 80 }
         zoneType: { type: string, enum: [indoor, sheltered_outdoor, outdoor] }
-        groupName: { type: string, nullable: true }
-        outdoorReferenceSpaceId: { type: string, format: uuid, nullable: true }
+        groupName: { type: ["string", "null"] }
+        outdoorReferenceSpaceId: { type: ["string", "null"], format: uuid }
     UpdateSpaceRequest:
       type: object
       properties:
         name: { type: string, minLength: 1, maxLength: 80 }
         zoneType: { type: string, enum: [indoor, sheltered_outdoor, outdoor] }
-        groupName: { type: string, nullable: true }
-        outdoorReferenceSpaceId: { type: string, format: uuid, nullable: true }
+        groupName: { type: ["string", "null"] }
+        outdoorReferenceSpaceId: { type: ["string", "null"], format: uuid }
     MetricReadingView:
       type: object
       properties:
@@ -282,8 +567,8 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         zoneType: { type: string, enum: [indoor, sheltered_outdoor, outdoor] }
-        groupName: { type: string, nullable: true }
-        outdoorReferenceSpaceId: { type: string, format: uuid, nullable: true }
+        groupName: { type: ["string", "null"] }
+        outdoorReferenceSpaceId: { type: ["string", "null"], format: uuid }
         capabilities:
           type: array
           items: { type: string }
@@ -292,9 +577,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MetricReadingView"
-        temperatureDeltaVsOutdoorC: { type: number, nullable: true }
-        advisorySummary: { type: string, nullable: true }
-        advisoryEvidenceType: { type: string, enum: [derived, estimated], nullable: true }
+        temperatureDeltaVsOutdoorC: { type: ["number", "null"] }
+        advisorySummary: { type: ["string", "null"] }
+        advisoryEvidenceType: { type: ["string", "null"], enum: [derived, estimated, null] }
+        comfort: { type: ["object", "null"] }
+        ventilation: { type: ["object", "null"] }
+        activeSession: { type: ["object", "null"] }
     HouseOverview:
       type: object
       properties:
@@ -304,9 +592,9 @@ components:
           type: object
           properties:
             includedSpaceCount: { type: integer }
-            averageTemperatureC: { type: number, nullable: true }
-            minTemperatureC: { type: number, nullable: true }
-            maxTemperatureC: { type: number, nullable: true }
+            averageTemperatureC: { type: ["number", "null"] }
+            minTemperatureC: { type: ["number", "null"] }
+            maxTemperatureC: { type: ["number", "null"] }
             evidenceType: { type: string, enum: [derived] }
             dataIncomplete: { type: boolean }
         spaces:
@@ -340,9 +628,9 @@ components:
               stats:
                 type: object
                 properties:
-                  min: { type: number, nullable: true }
-                  max: { type: number, nullable: true }
-                  timeWeightedAvg: { type: number, nullable: true }
+                  min: { type: ["number", "null"] }
+                  max: { type: ["number", "null"] }
+                  timeWeightedAvg: { type: ["number", "null"] }
                   sampleCount: { type: integer }
                   dataIncomplete: { type: boolean }
     IngestBatchRequest:
@@ -363,7 +651,7 @@ components:
               metricType: { type: string }
               rawValue: { type: number }
               unit: { type: string }
-              batteryPercent: { type: number, nullable: true }
+              batteryPercent: { type: ["number", "null"] }
               availability: { type: string, enum: [online, offline, unknown] }
     IngestBatchResponse:
       type: object
@@ -371,3 +659,29 @@ components:
         accepted: { type: integer }
         duplicates: { type: integer }
         rejected: { type: integer }
+    UpdateSensorForwardingRequest:
+      type: object
+      required: [sentinelForwardEnabled]
+      properties:
+        sentinelForwardEnabled: { type: boolean }
+        sentinelExternalDeviceId: { type: ["string", "null"], maxLength: 128 }
+    SentinelForwarderStatus:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        adapter: { type: string }
+        endpointConfigured: { type: boolean }
+        sourceSystem: { type: string }
+        queuedReadings: { type: integer }
+        sentBatches: { type: integer }
+        failedBatches: { type: integer }
+        droppedReadings: { type: integer }
+        skippedUnsupported: { type: integer }
+        accepted: { type: integer }
+        duplicates: { type: integer }
+        ignored: { type: integer }
+        conflicts: { type: integer }
+        rejected: { type: integer }
+        unknownSensors: { type: integer }
+        lastSuccessAtUtc: { type: ["string", "null"], format: date-time }
+        lastError: { type: string }

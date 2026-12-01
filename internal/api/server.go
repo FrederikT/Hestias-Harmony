@@ -18,6 +18,7 @@ import (
 	"github.com/hestias-harmony/hestias-harmony/internal/domain"
 	"github.com/hestias-harmony/hestias-harmony/internal/ingest"
 	"github.com/hestias-harmony/hestias-harmony/internal/outbound"
+	"github.com/hestias-harmony/hestias-harmony/internal/push"
 	"github.com/hestias-harmony/hestias-harmony/internal/storage"
 	"github.com/hestias-harmony/hestias-harmony/internal/weather"
 )
@@ -51,6 +52,7 @@ type Server struct {
 	ingestSvc  *ingest.Service
 	weatherSvc *weather.Service
 	forwarder  outbound.ClimateForwarder
+	pushDisp   *push.Dispatcher
 	sseHub     *SSEHub
 	logger     *slog.Logger
 	mux        *http.ServeMux
@@ -68,6 +70,11 @@ func (s *Server) SetWeatherService(ws *weather.Service) {
 // SetForwarder attaches an optional outbound adapter (e.g. Persephone's Sentinel, ADR 0004 / M6).
 func (s *Server) SetForwarder(f outbound.ClimateForwarder) {
 	s.forwarder = f
+}
+
+// SetPushDispatcher attaches an optional VAPID Web Push delivery worker (FR-040..043).
+func (s *Server) SetPushDispatcher(d *push.Dispatcher) {
+	s.pushDisp = d
 }
 
 func NewServer(cfg config.Config, repo storage.Repository, ingestSvc *ingest.Service, sseHub *SSEHub, logger *slog.Logger) *Server {
@@ -128,6 +135,7 @@ func (s *Server) routes() {
 
 	s.mux.HandleFunc("GET /api/v1/notifications", s.requireUser(s.handleListNotifications))
 	s.mux.HandleFunc("POST /api/v1/notifications/{notificationId}/read", s.csrfProtect(s.requireUser(s.handleMarkNotificationRead)))
+	s.mux.HandleFunc("GET /api/v1/push/vapid-public-key", s.requireUser(s.handleGetVAPIDPublicKey))
 	s.mux.HandleFunc("POST /api/v1/push/subscriptions", s.csrfProtect(s.requireJSONContentType(s.requireUser(s.handleSavePushSubscription))))
 	s.mux.HandleFunc("DELETE /api/v1/push/subscriptions", s.csrfProtect(s.requireJSONContentType(s.requireUser(s.handleDeletePushSubscription))))
 
@@ -1030,34 +1038,52 @@ func (s *Server) buildSpaceOverviews(ctx context.Context) ([]domain.SpaceOvervie
 		if sp.Ventilation != nil && !domain.IsInQuietHours(activeProfile, nowLocal) {
 			if sp.Ventilation.Action == domain.ActionStopVentilation && len(sp.Ventilation.Reasons) > 0 {
 				spID := sp.ID
-				_, _ = s.repo.CreateNotificationIfNotRecent(ctx, domain.Notification{
+				title := fmt.Sprintf("%s: Consider ending ventilation", sp.Name)
+				if created, _ := s.repo.CreateNotificationIfNotRecent(ctx, domain.Notification{
 					ID:                uuid.New(),
 					SpaceID:           &spID,
 					DedupKey:          fmt.Sprintf("vent_stop:%s", sp.ID.String()),
 					Category:          "ventilation_stop",
 					Severity:          "info",
-					Title:             fmt.Sprintf("%s: Consider ending ventilation", sp.Name),
+					Title:             title,
 					Body:              sp.Ventilation.Reasons[0],
 					Reason:            sp.Ventilation.Reasons[0],
 					RecommendedAction: "Stop ventilation session",
 					EvidenceType:      sp.Ventilation.EvidenceType,
 					CreatedAtUTC:      now,
-				}, 30*time.Minute)
+				}, 30*time.Minute); created && s.pushDisp != nil {
+					s.pushDisp.Enqueue(push.Payload{
+						Title:    title,
+						Body:     sp.Ventilation.Reasons[0],
+						Category: "ventilation_stop",
+						Severity: "info",
+						URL:      "/",
+					})
+				}
 			} else if sp.Ventilation.Action == domain.ActionVentilateNow && sp.Ventilation.Priority >= 70 && len(sp.Ventilation.Reasons) > 0 {
 				spID := sp.ID
-				_, _ = s.repo.CreateNotificationIfNotRecent(ctx, domain.Notification{
+				title := fmt.Sprintf("%s: Favorable ventilation window", sp.Name)
+				if created, _ := s.repo.CreateNotificationIfNotRecent(ctx, domain.Notification{
 					ID:                uuid.New(),
 					SpaceID:           &spID,
 					DedupKey:          fmt.Sprintf("vent_start:%s", sp.ID.String()),
 					Category:          "ventilation_start",
 					Severity:          "info",
-					Title:             fmt.Sprintf("%s: Favorable ventilation window", sp.Name),
+					Title:             title,
 					Body:              sp.Ventilation.Reasons[0],
 					Reason:            sp.Ventilation.Reasons[0],
 					RecommendedAction: "Start ventilation",
 					EvidenceType:      sp.Ventilation.EvidenceType,
 					CreatedAtUTC:      now,
-				}, 60*time.Minute)
+				}, 60*time.Minute); created && s.pushDisp != nil {
+					s.pushDisp.Enqueue(push.Payload{
+						Title:    title,
+						Body:     sp.Ventilation.Reasons[0],
+						Category: "ventilation_start",
+						Severity: "info",
+						URL:      "/",
+					})
+				}
 			}
 		}
 	}

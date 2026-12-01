@@ -163,6 +163,16 @@ func (m *MemoryRepository) SavePushSubscription(_ context.Context, sub domain.Pu
 	return nil
 }
 
+func (m *MemoryRepository) ListPushSubscriptions(_ context.Context) ([]domain.PushSubscription, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]domain.PushSubscription, 0, len(m.pushSubs))
+	for _, sub := range m.pushSubs {
+		out = append(out, sub)
+	}
+	return out, nil
+}
+
 func (m *MemoryRepository) DeletePushSubscription(_ context.Context, userID uuid.UUID, endpoint string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

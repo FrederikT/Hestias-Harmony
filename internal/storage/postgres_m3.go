@@ -319,6 +319,26 @@ func (p *PostgresRepository) SavePushSubscription(ctx context.Context, sub domai
 	return err
 }
 
+func (p *PostgresRepository) ListPushSubscriptions(ctx context.Context) ([]domain.PushSubscription, error) {
+	rows, err := p.pool.Query(ctx,
+		`SELECT id, user_id, endpoint, p256dh_key, auth_key, user_agent, created_at_utc
+		 FROM push_subscriptions ORDER BY created_at_utc DESC`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]domain.PushSubscription, 0)
+	for rows.Next() {
+		var sub domain.PushSubscription
+		if err := rows.Scan(&sub.ID, &sub.UserID, &sub.Endpoint, &sub.P256DHKey, &sub.AuthKey, &sub.UserAgent, &sub.CreatedAtUTC); err != nil {
+			return nil, err
+		}
+		out = append(out, sub)
+	}
+	return out, rows.Err()
+}
+
 func (p *PostgresRepository) DeletePushSubscription(ctx context.Context, userID uuid.UUID, endpoint string) error {
 	_, err := p.pool.Exec(ctx, `DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2`, userID, endpoint)
 	return err

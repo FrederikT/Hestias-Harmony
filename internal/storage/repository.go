@@ -81,6 +81,7 @@ type Repository interface {
 	ListNotifications(ctx context.Context, limit int) ([]domain.Notification, error)
 	MarkNotificationRead(ctx context.Context, id uuid.UUID, readAt time.Time) error
 	SavePushSubscription(ctx context.Context, sub domain.PushSubscription) error
+	ListPushSubscriptions(ctx context.Context) ([]domain.PushSubscription, error)
 	DeletePushSubscription(ctx context.Context, userID uuid.UUID, endpoint string) error
 
 	// Monthly Reports & Retention (FR-035, FR-046, FR-047)
