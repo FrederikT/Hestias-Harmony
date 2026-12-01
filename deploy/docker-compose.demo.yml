@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hestia_demo_password}
       POSTGRES_DB: ${POSTGRES_DB:-hestia}
     volumes:
-      - hestia_pgdata:/var/lib/postgresql/data
+      - hestia_pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hestia} -d ${POSTGRES_DB:-hestia}"]
       interval: 5s
