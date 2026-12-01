@@ -124,6 +124,12 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/weather", s.requireReadAuth(s.handleGetWeather))
 	s.mux.HandleFunc("GET /api/v1/spaces/{spaceId}/analytics", s.requireReadAuth(s.handleSpaceAnalytics))
 
+	// Monthly Reports & Retention Policies (M5)
+	s.mux.HandleFunc("GET /api/v1/reports/monthly", s.requireUser(s.handleListMonthlyReports))
+	s.mux.HandleFunc("POST /api/v1/reports/monthly/generate", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleGenerateMonthlyReport))))
+	s.mux.HandleFunc("GET /api/v1/retention", s.requireAdmin(s.handleGetRetentionSettings))
+	s.mux.HandleFunc("PUT /api/v1/retention", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleUpdateRetentionSettings))))
+
 	// Admin-only space & token management
 	s.mux.HandleFunc("POST /api/v1/spaces", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleCreateSpace))))
 	s.mux.HandleFunc("PATCH /api/v1/spaces/{spaceId}", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleUpdateSpace))))
@@ -159,7 +165,7 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 				w.Header().Set("Access-Control-Allow-Credentials", "true")
 				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Kiosk-Token")
-				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 				if r.Method == http.MethodOptions {
 					w.WriteHeader(http.StatusNoContent)
 					return

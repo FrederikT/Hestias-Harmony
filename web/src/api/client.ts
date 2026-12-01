@@ -4,6 +4,7 @@ import type {
   DashboardWidget,
   HistoryResponse,
   HouseOverview,
+  MonthlyReport,
   NotificationItem,
   Principal,
   Sensor,
@@ -161,6 +162,12 @@ export const apiClient = {
   getWeather: () => apiFetch<WeatherForecastSnapshot>('/api/v1/weather'),
   getSpaceAnalytics: (spaceId: string) =>
     apiFetch<SpaceAnalytics>(`/api/v1/spaces/${encodeURIComponent(spaceId)}/analytics`),
+  listMonthlyReports: () => apiFetch<{ items: MonthlyReport[] }>('/api/v1/reports/monthly'),
+  generateMonthlyReport: (year?: number, month?: number) =>
+    apiFetch<MonthlyReport>('/api/v1/reports/monthly/generate', {
+      method: 'POST',
+      body: JSON.stringify(year && month ? { year, month } : {}),
+    }),
   downloadCSV: async (spaceIds: string[], range: '24h' | '7d' | '30d'): Promise<void> => {
     const params = new URLSearchParams({
       spaceIds: spaceIds.join(','),

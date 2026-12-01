@@ -82,6 +82,14 @@ type Repository interface {
 	SavePushSubscription(ctx context.Context, sub domain.PushSubscription) error
 	DeletePushSubscription(ctx context.Context, userID uuid.UUID, endpoint string) error
 
+	// Monthly Reports & Retention (FR-035, FR-046, FR-047)
+	SaveMonthlyReport(ctx context.Context, r domain.MonthlyReport) error
+	GetMonthlyReport(ctx context.Context, year, month int) (domain.MonthlyReport, error)
+	ListMonthlyReports(ctx context.Context, limit int) ([]domain.MonthlyReport, error)
+	GetRetentionSettings(ctx context.Context) (domain.RetentionSettings, error)
+	UpdateRetentionSettings(ctx context.Context, s domain.RetentionSettings) error
+	RunHourlyRollupAndRetention(ctx context.Context, nowUTC time.Time) error
+
 	// Observations
 	InsertObservationIdempotent(ctx context.Context, obs domain.Observation) (inserted bool, err error)
 	GetLatestObservationsBySpace(ctx context.Context, spaceID uuid.UUID) ([]domain.Observation, error)

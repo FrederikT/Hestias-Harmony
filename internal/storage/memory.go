@@ -29,6 +29,8 @@ type MemoryRepository struct {
 	ventilationSessions map[uuid.UUID]domain.VentilationSession
 	notifications       []domain.Notification
 	pushSubs            map[string]domain.PushSubscription
+	monthlyReports      map[string]domain.MonthlyReport
+	retention           domain.RetentionSettings
 	observations        []domain.Observation
 	dedupExternal   map[string]struct{}
 	dedupSensorTime map[string]struct{}
@@ -48,6 +50,8 @@ func NewMemoryRepository() *MemoryRepository {
 		profiles:            make(map[uuid.UUID]domain.ComfortProfile),
 		ventilationSessions: make(map[uuid.UUID]domain.VentilationSession),
 		pushSubs:            make(map[string]domain.PushSubscription),
+		monthlyReports:      make(map[string]domain.MonthlyReport),
+		retention:           domain.RetentionSettings{RawRetentionDays: 730, RollupRetentionDays: 3650, UpdatedAtUTC: time.Now().UTC()},
 		dedupExternal:   make(map[string]struct{}),
 		dedupSensorTime: make(map[string]struct{}),
 	}

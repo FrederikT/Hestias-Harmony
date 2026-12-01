@@ -165,6 +165,38 @@ export interface SpaceAnalytics {
   weatherStatus: string;
 }
 
+export interface MonthlySpaceReport {
+  spaceId: string;
+  spaceName: string;
+  zoneType: ZoneType;
+  minTempC?: number | null;
+  maxTempC?: number | null;
+  timeWeightedAvgC?: number | null;
+  sampleCount: number;
+  dataIncomplete: boolean;
+  missingMetrics: string[];
+  sessionCount: number;
+  achievedSessions: number;
+}
+
+export interface MonthlyReport {
+  id: string;
+  year: number;
+  month: number;
+  timezone: string;
+  createdAtUtc: string;
+  payload: {
+    indoorAverageTempC?: number | null;
+    indoorMinTempC?: number | null;
+    indoorMaxTempC?: number | null;
+    prevMonthIndoorAvgDeltaC?: number | null;
+    totalVentilationSessions: number;
+    spaces: MonthlySpaceReport[];
+    evidenceType: EvidenceType;
+    notes: string[];
+  };
+}
+
 export interface IndoorSummary {
   includedSpaceCount: number;
   averageTemperatureC?: number | null;
