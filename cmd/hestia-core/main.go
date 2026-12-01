@@ -17,6 +17,7 @@ import (
 	"github.com/hestias-harmony/hestias-harmony/internal/config"
 	"github.com/hestias-harmony/hestias-harmony/internal/ingest"
 	"github.com/hestias-harmony/hestias-harmony/internal/outbound"
+	"github.com/hestias-harmony/hestias-harmony/internal/reports"
 	"github.com/hestias-harmony/hestias-harmony/internal/storage"
 	"github.com/hestias-harmony/hestias-harmony/internal/synthetic"
 	"github.com/hestias-harmony/hestias-harmony/internal/weather"
@@ -60,7 +61,8 @@ func main() {
 
 	var bgWG sync.WaitGroup
 
-	// Daily rolling partition maintenance so long-running deployments never fall behind.
+	// Daily rolling partition, hourly rollup/retention, and automated monthly report maintenance (NFR-008, FR-046).
+	reportSvc := reports.NewService(pgRepo, cfg.StaleThreshold)
 	bgWG.Add(1)
 	go func() {
 		defer bgWG.Done()
@@ -73,6 +75,12 @@ func main() {
 			case now := <-ticker.C:
 				if err := pgRepo.EnsurePartitions(ctx, now); err != nil {
 					logger.Error("rolling partition maintenance failed", "err", err)
+				}
+				if err := pgRepo.RunHourlyRollupAndRetention(ctx, now); err != nil {
+					logger.Error("hourly rollup/retention maintenance failed", "err", err)
+				}
+				if err := reportSvc.EnsurePreviousMonthReport(ctx, now, cfg.Location); err != nil {
+					logger.Error("automated monthly report generation failed", "err", err)
 				}
 			}
 		}

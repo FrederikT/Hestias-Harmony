@@ -3,6 +3,7 @@ import { apiClient, setStoredKioskToken } from './api/client';
 import { ComfortProfilePanel } from './components/ComfortProfilePanel';
 import { ForecastPanel } from './components/ForecastPanel';
 import { LoginView } from './components/LoginView';
+import { MonthlyReportsPanel } from './components/MonthlyReportsPanel';
 import { NotificationInbox } from './components/NotificationInbox';
 import { SensorHealthPanel } from './components/SensorHealthPanel';
 import { SpaceCard } from './components/SpaceCard';
@@ -556,6 +557,8 @@ export function App() {
         )}
 
         {principal.type === 'user' && !kioskMode && <NotificationInbox />}
+
+        {principal.type === 'user' && !kioskMode && <MonthlyReportsPanel isAdmin={isAdmin} />}
 
         {overview && !kioskMode && (
           <ComfortProfilePanel
