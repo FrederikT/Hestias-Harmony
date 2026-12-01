@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -24,6 +25,9 @@ type Config struct {
 	StaleThreshold         time.Duration
 	SessionTTL             time.Duration
 	CORSAllowedOrigin      string
+	WeatherProvider        string
+	WeatherLat             *float64
+	WeatherLon             *float64
 }
 
 // Load parses configuration from environment variables with fail-fast validation.
@@ -59,6 +63,22 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("HESTIA_STALE_THRESHOLD_MINUTES must be an integer >= 1")
 	}
 
+	weatherLat, err := envOptionalFloat("HESTIA_WEATHER_LAT", -90, 90)
+	if err != nil {
+		return Config{}, err
+	}
+	weatherLon, err := envOptionalFloat("HESTIA_WEATHER_LON", -180, 180)
+	if err != nil {
+		return Config{}, err
+	}
+
+	weatherProvider := strings.ToLower(envOrDefault("HESTIA_WEATHER_PROVIDER", "open-meteo"))
+	switch weatherProvider {
+	case "open-meteo", "brightsky", "brightsky-dwd", "none":
+	default:
+		return Config{}, fmt.Errorf("invalid HESTIA_WEATHER_PROVIDER %q (use open-meteo, brightsky, or none)", weatherProvider)
+	}
+
 	return Config{
 		HTTPAddr:               envOrDefault("HESTIA_HTTP_ADDR", ":8080"),
 		LogLevel:               logLevel,
@@ -73,7 +93,22 @@ func Load() (Config, error) {
 		StaleThreshold:         time.Duration(staleMin) * time.Minute,
 		SessionTTL:             7 * 24 * time.Hour,
 		CORSAllowedOrigin:      strings.TrimSpace(os.Getenv("HESTIA_CORS_ALLOWED_ORIGIN")),
+		WeatherProvider:        weatherProvider,
+		WeatherLat:             weatherLat,
+		WeatherLon:             weatherLon,
 	}, nil
+}
+
+func envOptionalFloat(key string, minV, maxV float64) (*float64, error) {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return nil, nil
+	}
+	f, err := strconv.ParseFloat(v, 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < minV || f > maxV {
+		return nil, fmt.Errorf("invalid %s: must be finite within %.0f..%.0f", key, minV, maxV)
+	}
+	return &f, nil
 }
 
 func parseLogLevel(raw string) (slog.Level, error) {

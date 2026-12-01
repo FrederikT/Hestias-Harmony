@@ -19,6 +19,7 @@ import (
 	"github.com/hestias-harmony/hestias-harmony/internal/outbound"
 	"github.com/hestias-harmony/hestias-harmony/internal/storage"
 	"github.com/hestias-harmony/hestias-harmony/internal/synthetic"
+	"github.com/hestias-harmony/hestias-harmony/internal/weather"
 )
 
 func main() {
@@ -94,6 +95,16 @@ func main() {
 	}
 
 	srv := api.NewServer(cfg, pgRepo, ingestSvc, sseHub, logger)
+	if cfg.WeatherLat != nil && cfg.WeatherLon != nil && cfg.WeatherProvider != "none" {
+		var prov weather.Provider
+		switch cfg.WeatherProvider {
+		case "brightsky", "brightsky-dwd":
+			prov = &weather.BrightSkyProvider{}
+		default:
+			prov = &weather.OpenMeteoProvider{}
+		}
+		srv.SetWeatherService(weather.NewService(prov, cfg.WeatherLat, cfg.WeatherLon, 45*time.Minute))
+	}
 	httpServer := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           srv.Handler(),

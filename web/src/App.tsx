@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, setStoredKioskToken } from './api/client';
 import { ComfortProfilePanel } from './components/ComfortProfilePanel';
+import { ForecastPanel } from './components/ForecastPanel';
 import { LoginView } from './components/LoginView';
 import { NotificationInbox } from './components/NotificationInbox';
 import { SensorHealthPanel } from './components/SensorHealthPanel';
@@ -543,6 +544,8 @@ export function App() {
             <TemperatureChart history={history} loading={historyLoading} />
           </section>
         )}
+
+        {overview && !kioskMode && <ForecastPanel spaces={overview.spaces} />}
 
         {overview && hasWidget('sensor_health') && !kioskMode && (
           <SensorHealthPanel

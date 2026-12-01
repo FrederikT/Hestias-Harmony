@@ -18,6 +18,7 @@ import (
 	"github.com/hestias-harmony/hestias-harmony/internal/domain"
 	"github.com/hestias-harmony/hestias-harmony/internal/ingest"
 	"github.com/hestias-harmony/hestias-harmony/internal/storage"
+	"github.com/hestias-harmony/hestias-harmony/internal/weather"
 )
 
 const (
@@ -44,16 +45,22 @@ type loginBucket struct {
 }
 
 type Server struct {
-	cfg       config.Config
-	repo      storage.Repository
-	ingestSvc *ingest.Service
-	sseHub    *SSEHub
-	logger    *slog.Logger
-	mux       *http.ServeMux
+	cfg        config.Config
+	repo       storage.Repository
+	ingestSvc  *ingest.Service
+	weatherSvc *weather.Service
+	sseHub     *SSEHub
+	logger     *slog.Logger
+	mux        *http.ServeMux
 
 	argonSem chan struct{}
 	rateMu   sync.Mutex
 	rateMap  map[string]*loginBucket
+}
+
+// SetWeatherService attaches an optional external weather provider service (FR-044, FR-045).
+func (s *Server) SetWeatherService(ws *weather.Service) {
+	s.weatherSvc = ws
 }
 
 func NewServer(cfg config.Config, repo storage.Repository, ingestSvc *ingest.Service, sseHub *SSEHub, logger *slog.Logger) *Server {
@@ -112,6 +119,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/notifications/{notificationId}/read", s.csrfProtect(s.requireUser(s.handleMarkNotificationRead)))
 	s.mux.HandleFunc("POST /api/v1/push/subscriptions", s.csrfProtect(s.requireJSONContentType(s.requireUser(s.handleSavePushSubscription))))
 	s.mux.HandleFunc("DELETE /api/v1/push/subscriptions", s.csrfProtect(s.requireJSONContentType(s.requireUser(s.handleDeletePushSubscription))))
+
+	// Weather & Classical Pattern/Forecast Analytics (M4)
+	s.mux.HandleFunc("GET /api/v1/weather", s.requireReadAuth(s.handleGetWeather))
+	s.mux.HandleFunc("GET /api/v1/spaces/{spaceId}/analytics", s.requireReadAuth(s.handleSpaceAnalytics))
 
 	// Admin-only space & token management
 	s.mux.HandleFunc("POST /api/v1/spaces", s.csrfProtect(s.requireJSONContentType(s.requireAdmin(s.handleCreateSpace))))
