@@ -63,6 +63,25 @@ type Repository interface {
 	UpsertDashboard(ctx context.Context, d domain.Dashboard) error
 	DeleteDashboard(ctx context.Context, id uuid.UUID) error
 
+	// Comfort Profiles (FR-016..019)
+	ListComfortProfiles(ctx context.Context, spaceID *uuid.UUID) ([]domain.ComfortProfile, error)
+	UpsertComfortProfile(ctx context.Context, p domain.ComfortProfile) error
+	DeleteComfortProfile(ctx context.Context, id uuid.UUID) error
+
+	// Ventilation Sessions (FR-027..030)
+	StartVentilationSession(ctx context.Context, s domain.VentilationSession) error
+	GetActiveVentilationSession(ctx context.Context, spaceID uuid.UUID) (*domain.VentilationSession, error)
+	GetVentilationSession(ctx context.Context, id uuid.UUID) (domain.VentilationSession, error)
+	UpdateVentilationSession(ctx context.Context, s domain.VentilationSession) error
+	ListVentilationSessions(ctx context.Context, spaceID *uuid.UUID, limit int) ([]domain.VentilationSession, error)
+
+	// Notifications & Push Subscriptions (FR-040..043)
+	CreateNotificationIfNotRecent(ctx context.Context, n domain.Notification, cooldown time.Duration) (bool, error)
+	ListNotifications(ctx context.Context, limit int) ([]domain.Notification, error)
+	MarkNotificationRead(ctx context.Context, id uuid.UUID, readAt time.Time) error
+	SavePushSubscription(ctx context.Context, sub domain.PushSubscription) error
+	DeletePushSubscription(ctx context.Context, userID uuid.UUID, endpoint string) error
+
 	// Observations
 	InsertObservationIdempotent(ctx context.Context, obs domain.Observation) (inserted bool, err error)
 	GetLatestObservationsBySpace(ctx context.Context, spaceID uuid.UUID) ([]domain.Observation, error)

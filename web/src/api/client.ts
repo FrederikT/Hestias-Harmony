@@ -1,11 +1,14 @@
 import type {
+  ComfortProfile,
   Dashboard,
   DashboardWidget,
   HistoryResponse,
   HouseOverview,
+  NotificationItem,
   Principal,
   Sensor,
   SensorCalibration,
+  VentilationSession,
   ZoneType,
 } from '../types/climate';
 
@@ -116,6 +119,42 @@ export const apiClient = {
   deleteDashboard: (dashboardId: string) =>
     apiFetch<void>(`/api/v1/dashboards/${encodeURIComponent(dashboardId)}`, {
       method: 'DELETE',
+    }),
+  listComfortProfiles: () => apiFetch<{ items: ComfortProfile[] }>('/api/v1/comfort-profiles'),
+  saveComfortProfile: (payload: {
+    spaceId: string;
+    name: string;
+    season: 'all' | 'summer' | 'winter' | 'transition';
+    startTimeLocal: string;
+    endTimeLocal: string;
+    tempMinC: number;
+    tempMaxC: number;
+    priority: number;
+    quietStartLocal?: string | null;
+    quietEndLocal?: string | null;
+  }) =>
+    apiFetch<ComfortProfile>('/api/v1/comfort-profiles', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteComfortProfile: (profileId: string) =>
+    apiFetch<void>(`/api/v1/comfort-profiles/${encodeURIComponent(profileId)}`, {
+      method: 'DELETE',
+    }),
+  listSessions: () => apiFetch<{ items: VentilationSession[] }>('/api/v1/sessions'),
+  startSession: (spaceId: string, goal = 'cooling') =>
+    apiFetch<VentilationSession>('/api/v1/sessions/start', {
+      method: 'POST',
+      body: JSON.stringify({ spaceId, goal }),
+    }),
+  stopSession: (sessionId: string) =>
+    apiFetch<VentilationSession>(`/api/v1/sessions/${encodeURIComponent(sessionId)}/stop`, {
+      method: 'POST',
+    }),
+  listNotifications: () => apiFetch<{ items: NotificationItem[] }>('/api/v1/notifications'),
+  markNotificationRead: (notificationId: string) =>
+    apiFetch<void>(`/api/v1/notifications/${encodeURIComponent(notificationId)}/read`, {
+      method: 'POST',
     }),
   downloadCSV: async (spaceIds: string[], range: '24h' | '7d' | '30d'): Promise<void> => {
     const params = new URLSearchParams({

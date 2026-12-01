@@ -140,9 +140,12 @@ type SpaceOverview struct {
 	Capabilities               []MetricType        `json:"capabilities"`
 	Status                     SpaceStatus         `json:"status"`
 	LatestReadings             []MetricReadingView `json:"latestReadings"`
-	TemperatureDeltaVsOutdoorC *float64            `json:"temperatureDeltaVsOutdoorC,omitempty"`
-	AdvisorySummary            *string             `json:"advisorySummary,omitempty"`
-	AdvisoryEvidenceType       *EvidenceType       `json:"advisoryEvidenceType,omitempty"`
+	TemperatureDeltaVsOutdoorC *float64                   `json:"temperatureDeltaVsOutdoorC,omitempty"`
+	AdvisorySummary            *string                    `json:"advisorySummary,omitempty"`
+	AdvisoryEvidenceType       *EvidenceType              `json:"advisoryEvidenceType,omitempty"`
+	Comfort                    *ComfortEvaluation         `json:"comfort,omitempty"`
+	Ventilation                *VentilationRecommendation `json:"ventilation,omitempty"`
+	ActiveSession              *VentilationSession        `json:"activeSession,omitempty"`
 }
 
 // IndoorSummary aggregates exclusively indoor spaces (FR-003).
