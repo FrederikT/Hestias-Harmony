@@ -342,6 +342,19 @@ func (m *MemoryRepository) UpdateSensorAssignment(_ context.Context, sensorID uu
 	return s, nil
 }
 
+func (m *MemoryRepository) UpdateSensorForwarding(_ context.Context, sensorID uuid.UUID, enabled bool, externalDeviceID *string) (domain.Sensor, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.sensors[sensorID]
+	if !ok {
+		return domain.Sensor{}, ErrNotFound
+	}
+	s.SentinelForwardEnabled = enabled
+	s.SentinelExternalDeviceID = externalDeviceID
+	m.sensors[sensorID] = s
+	return s, nil
+}
+
 func (m *MemoryRepository) CreateCalibration(_ context.Context, c domain.SensorCalibration) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

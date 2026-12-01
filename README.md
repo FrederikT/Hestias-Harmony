@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Hestia's Harmony Logo" width="180" />
+</p>
+
 # Hestia's Harmony
 
 A self-hosted, vendor-neutral indoor climate analytics and explainable ventilation advisor PWA.
@@ -35,6 +39,9 @@ The demo profile starts PostgreSQL 18, Hestia Core with the built-in synthetic t
 - [Implementation Plan](docs/implementation-plan.md)
 - [OpenAPI Specification](api/openapi.yaml)
 - [Architecture Decision Records (ADRs)](docs/adr/)
+- [Optional Persephone's Sentinel Integration (M6)](docs/sentinel-integration.md)
+- [Backup & Restore Runbook](docs/backup-restore.md)
+- [Resource Benchmarks](docs/benchmarks.md)
 - [Agent & Contributor Guidelines](AGENTS.md)
 
 ## Security & Privacy

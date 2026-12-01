@@ -141,10 +141,14 @@ func (s *Service) IngestBatch(ctx context.Context, collectorID *uuid.UUID, req B
 		}
 		res.Accepted++
 
-		if s.forwarder.Enabled() && obs.SpaceID != nil {
-			if sp, err := s.repo.GetSpace(ctx, *obs.SpaceID); err == nil {
-				_ = s.forwarder.ForwardObservation(ctx, obs, sp)
+		if s.forwarder.Enabled() && sensor.SentinelForwardEnabled {
+			var sp domain.Space
+			if obs.SpaceID != nil {
+				if loaded, err := s.repo.GetSpace(ctx, *obs.SpaceID); err == nil {
+					sp = loaded
+				}
 			}
+			_ = s.forwarder.ForwardObservation(ctx, obs, sensor, sp)
 		}
 	}
 

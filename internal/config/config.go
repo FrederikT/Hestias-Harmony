@@ -25,9 +25,14 @@ type Config struct {
 	StaleThreshold         time.Duration
 	SessionTTL             time.Duration
 	CORSAllowedOrigin      string
-	WeatherProvider        string
-	WeatherLat             *float64
-	WeatherLon             *float64
+	WeatherProvider           string
+	WeatherLat                *float64
+	WeatherLon                *float64
+	SentinelEnabled           bool
+	SentinelURL               string
+	SentinelAPIKey            string
+	SentinelSourceSystem      string
+	SentinelAllowInsecureHTTP bool
 }
 
 // Load parses configuration from environment variables with fail-fast validation.
@@ -79,23 +84,37 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("invalid HESTIA_WEATHER_PROVIDER %q (use open-meteo, brightsky, or none)", weatherProvider)
 	}
 
+	sentinelEnabled, err := envBoolOrDefault("HESTIA_SENTINEL_ENABLED", false)
+	if err != nil {
+		return Config{}, fmt.Errorf("invalid HESTIA_SENTINEL_ENABLED: %w", err)
+	}
+	sentinelAllowInsecure, err := envBoolOrDefault("HESTIA_SENTINEL_ALLOW_INSECURE_HTTP", false)
+	if err != nil {
+		return Config{}, fmt.Errorf("invalid HESTIA_SENTINEL_ALLOW_INSECURE_HTTP: %w", err)
+	}
+
 	return Config{
-		HTTPAddr:               envOrDefault("HESTIA_HTTP_ADDR", ":8080"),
-		LogLevel:               logLevel,
-		DatabaseURL:            strings.TrimSpace(os.Getenv("HESTIA_DATABASE_URL")),
-		Timezone:               tz,
-		Location:               loc,
-		CookieSecure:           cookieSecure,
-		BootstrapAdminUsername: envOrDefault("HESTIA_BOOTSTRAP_ADMIN_USERNAME", "admin"),
-		BootstrapAdminPassword: strings.TrimSpace(os.Getenv("HESTIA_BOOTSTRAP_ADMIN_PASSWORD")),
-		SyntheticDemo:          syntheticDemo,
-		SyntheticInterval:      time.Duration(syntheticSec) * time.Second,
-		StaleThreshold:         time.Duration(staleMin) * time.Minute,
-		SessionTTL:             7 * 24 * time.Hour,
-		CORSAllowedOrigin:      strings.TrimSpace(os.Getenv("HESTIA_CORS_ALLOWED_ORIGIN")),
-		WeatherProvider:        weatherProvider,
-		WeatherLat:             weatherLat,
-		WeatherLon:             weatherLon,
+		HTTPAddr:                  envOrDefault("HESTIA_HTTP_ADDR", ":8080"),
+		LogLevel:                  logLevel,
+		DatabaseURL:               strings.TrimSpace(os.Getenv("HESTIA_DATABASE_URL")),
+		Timezone:                  tz,
+		Location:                  loc,
+		CookieSecure:              cookieSecure,
+		BootstrapAdminUsername:    envOrDefault("HESTIA_BOOTSTRAP_ADMIN_USERNAME", "admin"),
+		BootstrapAdminPassword:    strings.TrimSpace(os.Getenv("HESTIA_BOOTSTRAP_ADMIN_PASSWORD")),
+		SyntheticDemo:             syntheticDemo,
+		SyntheticInterval:         time.Duration(syntheticSec) * time.Second,
+		StaleThreshold:            time.Duration(staleMin) * time.Minute,
+		SessionTTL:                7 * 24 * time.Hour,
+		CORSAllowedOrigin:         strings.TrimSpace(os.Getenv("HESTIA_CORS_ALLOWED_ORIGIN")),
+		WeatherProvider:           weatherProvider,
+		WeatherLat:                weatherLat,
+		WeatherLon:                weatherLon,
+		SentinelEnabled:           sentinelEnabled,
+		SentinelURL:               strings.TrimSpace(os.Getenv("HESTIA_SENTINEL_URL")),
+		SentinelAPIKey:            strings.TrimSpace(os.Getenv("HESTIA_SENTINEL_API_KEY")),
+		SentinelSourceSystem:      envOrDefault("HESTIA_SENTINEL_SOURCE_SYSTEM", "hestias-harmony"),
+		SentinelAllowInsecureHTTP: sentinelAllowInsecure,
 	}, nil
 }
 

@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
-import type { Sensor, SensorCalibration, SpaceOverview } from '../types/climate';
+import type { Sensor, SensorCalibration, SentinelForwarderStatus, SpaceOverview } from '../types/climate';
 
 interface SensorHealthPanelProps {
   spaces: SpaceOverview[];
@@ -10,21 +10,26 @@ interface SensorHealthPanelProps {
 
 export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPanelProps) {
   const [sensors, setSensors] = useState<Sensor[]>([]);
+  const [sentinelStatus, setSentinelStatus] = useState<SentinelForwarderStatus | null>(null);
   const [selectedSensorId, setSelectedSensorId] = useState<string | null>(null);
   const [calibrations, setCalibrations] = useState<SensorCalibration[]>([]);
   const [offsetStr, setOffsetStr] = useState('0.0');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const [togglingSensorId, setTogglingSensorId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const loadSensors = useCallback(async () => {
     try {
       const res = await apiClient.listSensors();
       setSensors(res.items);
+      if (isAdmin) {
+        apiClient.getSentinelStatus().then(setSentinelStatus).catch(() => setSentinelStatus(null));
+      }
     } catch {
       // Errors surfaced by parent banner if needed
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     void loadSensors();
@@ -62,6 +67,27 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
       onUpdated();
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Failed to assign sensor');
+    }
+  }
+
+  async function handleToggleSentinelForward(sensor: Sensor, enabled: boolean) {
+    if (togglingSensorId === sensor.id) return;
+    setTogglingSensorId(sensor.id);
+    try {
+      await apiClient.updateSensorForwarding(sensor.id, {
+        sentinelForwardEnabled: enabled,
+        sentinelExternalDeviceId: sensor.sentinelExternalDeviceId ?? null,
+      });
+      setStatusMsg(
+        enabled
+          ? `Enabled optional Sentinel forwarding for ${sensor.displayName}`
+          : `Disabled Sentinel forwarding for ${sensor.displayName}`,
+      );
+      await loadSensors();
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Failed to update Sentinel forwarding');
+    } finally {
+      setTogglingSensorId(null);
     }
   }
 
@@ -103,6 +129,35 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
         </div>
       </div>
 
+      {isAdmin && sentinelStatus && (
+        <div
+          className="meta-row"
+          style={{
+            marginBottom: '0.75rem',
+            padding: '0.5rem 0.7rem',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--bg-surface-subtle)',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span>
+            <strong>Persephone&apos;s Sentinel (Optional):</strong>{' '}
+            {sentinelStatus.enabled ? `Enabled (${sentinelStatus.sourceSystem})` : 'Disabled (default)'}
+          </span>
+          {sentinelStatus.enabled && (
+            <span>
+              Batches: {sentinelStatus.sentBatches} · Accepted: {sentinelStatus.accepted} · Ignored:{' '}
+              {sentinelStatus.ignored} · Queued: {sentinelStatus.queuedReadings}
+              {sentinelStatus.unknownSensors > 0 ? ` · Unknown: ${sentinelStatus.unknownSensors}` : ''}
+              {sentinelStatus.rejected > 0 ? ` · Rejected: ${sentinelStatus.rejected}` : ''}
+              {sentinelStatus.droppedReadings > 0 ? ` · Dropped: ${sentinelStatus.droppedReadings}` : ''}
+              {sentinelStatus.failedBatches > 0 ? ` · Failed: ${sentinelStatus.failedBatches}` : ''}
+              {sentinelStatus.lastError ? ` · Error: ${sentinelStatus.lastError}` : ''}
+            </span>
+          )}
+        </div>
+      )}
+
       {statusMsg && (
         <p className="badge badge-accent" role="status" style={{ marginBottom: '0.75rem' }}>
           {statusMsg}
@@ -133,21 +188,32 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
               </div>
 
               {isAdmin && (
-                <div className="field">
-                  <label htmlFor={`assign-${sensor.id}`}>Assigned Space</label>
-                  <select
-                    id={`assign-${sensor.id}`}
-                    value={sensor.spaceId ?? ''}
-                    onChange={(e) => void handleAssignSpace(sensor, e.target.value)}
-                  >
-                    <option value="">Unassigned</option>
-                    {spaces.map((sp) => (
-                      <option key={sp.id} value={sp.id}>
-                        {sp.name} ({sp.zoneType.replace('_', ' ')})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <>
+                  <div className="field">
+                    <label htmlFor={`assign-${sensor.id}`}>Assigned Space</label>
+                    <select
+                      id={`assign-${sensor.id}`}
+                      value={sensor.spaceId ?? ''}
+                      onChange={(e) => void handleAssignSpace(sensor, e.target.value)}
+                    >
+                      <option value="">Unassigned</option>
+                      {spaces.map((sp) => (
+                        <option key={sp.id} value={sp.id}>
+                          {sp.name} ({sp.zoneType.replace('_', ' ')})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(sensor.sentinelForwardEnabled)}
+                      disabled={togglingSensorId === sensor.id}
+                      onChange={(e) => void handleToggleSentinelForward(sensor, e.target.checked)}
+                    />
+                    Forward to Persephone&apos;s Sentinel (opt-in)
+                  </label>
+                </>
               )}
 
               <button

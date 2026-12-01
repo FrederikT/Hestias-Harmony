@@ -1,10 +1,10 @@
 // Minimal PWA service worker for installability and static shell caching.
 // Live API responses are never served stale from cache (ADR 0003 / O-012).
-const CACHE_NAME = 'hestia-shell-v1';
+const CACHE_NAME = 'hestia-shell-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/manifest.webmanifest', '/icon.svg']))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/manifest.webmanifest', '/logo.png', '/favicon.png']))
   );
   self.skipWaiting();
 });

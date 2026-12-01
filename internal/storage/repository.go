@@ -54,6 +54,7 @@ type Repository interface {
 	ListSensors(ctx context.Context) ([]domain.Sensor, error)
 	ListSensorsBySpace(ctx context.Context, spaceID uuid.UUID) ([]domain.Sensor, error)
 	UpdateSensorAssignment(ctx context.Context, sensorID uuid.UUID, spaceID *uuid.UUID, displayName string) (domain.Sensor, error)
+	UpdateSensorForwarding(ctx context.Context, sensorID uuid.UUID, enabled bool, externalDeviceID *string) (domain.Sensor, error)
 	CreateCalibration(ctx context.Context, cal domain.SensorCalibration) error
 	ListCalibrations(ctx context.Context, sensorID uuid.UUID) ([]domain.SensorCalibration, error)
 	GetActiveCalibration(ctx context.Context, sensorID uuid.UUID, metric domain.MetricType, atUTC time.Time) (*domain.SensorCalibration, error)
