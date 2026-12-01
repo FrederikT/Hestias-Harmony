@@ -8,7 +8,9 @@ import type {
   Principal,
   Sensor,
   SensorCalibration,
+  SpaceAnalytics,
   VentilationSession,
+  WeatherForecastSnapshot,
   ZoneType,
 } from '../types/climate';
 
@@ -156,6 +158,9 @@ export const apiClient = {
     apiFetch<void>(`/api/v1/notifications/${encodeURIComponent(notificationId)}/read`, {
       method: 'POST',
     }),
+  getWeather: () => apiFetch<WeatherForecastSnapshot>('/api/v1/weather'),
+  getSpaceAnalytics: (spaceId: string) =>
+    apiFetch<SpaceAnalytics>(`/api/v1/spaces/${encodeURIComponent(spaceId)}/analytics`),
   downloadCSV: async (spaceIds: string[], range: '24h' | '7d' | '30d'): Promise<void> => {
     const params = new URLSearchParams({
       spaceIds: spaceIds.join(','),

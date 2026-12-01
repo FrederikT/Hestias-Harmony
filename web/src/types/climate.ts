@@ -119,6 +119,52 @@ export interface NotificationItem {
   createdAtUtc: string;
 }
 
+export interface WeatherForecastSnapshot {
+  provider: string;
+  status: 'ok' | 'stale' | 'unavailable' | 'unconfigured';
+  fetchedAtUtc?: string | null;
+  currentTempC?: number | null;
+  currentRhPct?: number | null;
+  statusMessage?: string;
+}
+
+export interface ForecastPoint {
+  timeUtc: string;
+  predictedTempC: number;
+  uncertaintyC: number;
+  outdoorTempC?: number | null;
+  evidenceType: EvidenceType;
+}
+
+export interface VentilationWindow {
+  startUtc: string;
+  endUtc: string;
+  expectedDeltaC: number;
+  summary: string;
+  uncertainty: string;
+  evidenceType: EvidenceType;
+}
+
+export interface SpaceAnalytics {
+  generatedAtUtc: string;
+  changeRateCPerHour?: number | null;
+  trendDirection: string;
+  lowDataBasis: boolean;
+  dataBasisNote: string;
+  anomalies: { observedAtUtc: string; value: number; reason: string; evidenceType: EvidenceType }[];
+  estimatedSessions: {
+    startedAtUtc: string;
+    endedAtUtc: string;
+    tempDropC: number;
+    confidencePct: number;
+    disclaimer: string;
+    evidenceType: EvidenceType;
+  }[];
+  forecast: ForecastPoint[];
+  optimalWindows: VentilationWindow[];
+  weatherStatus: string;
+}
+
 export interface IndoorSummary {
   includedSpaceCount: number;
   averageTemperatureC?: number | null;
