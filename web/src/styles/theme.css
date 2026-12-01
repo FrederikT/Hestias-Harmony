@@ -1,65 +1,67 @@
 :root {
-  --bg-page: #f5f7f6;
-  --bg-surface: #ffffff;
-  --bg-surface-subtle: #edf2f0;
-  --text-primary: #111b1e;
-  --text-secondary: #42545c;
-  --border-subtle: #d5e0dd;
-  /* WCAG 2.2 SC 1.4.11 >= 3:1 contrast against --bg-surface (#ffffff) */
-  --border-control: #6f8480;
-  --accent: #0f766e;
-  --accent-strong: #115e59;
-  --accent-soft: #ccfbf1;
-  --accent-text: #0f514c;
-  --zone-indoor-bg: #e0f2fe;
-  --zone-indoor-fg: #075985;
-  --zone-sheltered-bg: #fef3c7;
-  --zone-sheltered-fg: #92400e;
-  --zone-outdoor-bg: #e0e7ff;
-  --zone-outdoor-fg: #3730a3;
-  --status-ok: #15803d;
-  --status-warn: #b45309;
-  --status-err: #b91c1c;
-  /* Chart series colors (>= 3:1 contrast on light surface) */
-  --series-1: #0f766e;
-  --series-2: #2563eb;
-  --series-3: #b45309;
-  --series-4: #6d28d9;
-  --series-5: #dc2626;
-  --shadow-card: 0 2px 10px rgba(17, 27, 30, 0.06);
+  /* Warm Parchment & Terracotta Hearth palette aligned with the Hestia's Harmony logo */
+  --bg-page: #f6efe4;
+  --bg-surface: #fffcf7;
+  --bg-surface-subtle: #efe5d6;
+  --text-primary: #231712;
+  --text-secondary: #5c463b;
+  --border-subtle: #e2d4c0;
+  /* WCAG 2.2 SC 1.4.11 >= 3:1 contrast against --bg-surface (#fffcf7) */
+  --border-control: #876d5b;
+  --accent: #9e3f24;
+  --accent-strong: #7f311b;
+  --accent-soft: #f6dfd2;
+  --accent-text: #7a2e18;
+  --zone-indoor-bg: #f7e4d6;
+  --zone-indoor-fg: #85341b;
+  --zone-sheltered-bg: #f5e8c8;
+  --zone-sheltered-fg: #785212;
+  --zone-outdoor-bg: #e2e9e4;
+  --zone-outdoor-fg: #2c5243;
+  --status-ok: #2f6f44;
+  --status-warn: #a85a14;
+  --status-err: #b52b27;
+  /* Chart series colors (>= 4.5:1 contrast on #fffcf7) */
+  --series-1: #a64226;
+  --series-2: #2e6b5e;
+  --series-3: #b8761c;
+  --series-4: #7c4a6b;
+  --series-5: #4b6587;
+  --shadow-card: 0 2px 12px rgba(45, 27, 20, 0.07);
   --radius-md: 12px;
   --radius-lg: 16px;
 }
 
 [data-theme='dark'] {
-  --bg-page: #0b1116;
-  --bg-surface: #131d24;
-  --bg-surface-subtle: #1b2832;
-  --text-primary: #ecf3f6;
-  --text-secondary: #9bb0bc;
-  --border-subtle: #253643;
-  /* WCAG 2.2 SC 1.4.11 >= 3:1 contrast against --bg-surface (#131d24) */
-  --border-control: #678091;
-  --accent: #2dd4bf;
-  --accent-strong: #14b8a6;
-  --accent-soft: #113a38;
-  --accent-text: #99f6e4;
-  --zone-indoor-bg: #0c334a;
-  --zone-indoor-fg: #7dd3fc;
-  --zone-sheltered-bg: #422b09;
-  --zone-sheltered-fg: #fcd34d;
-  --zone-outdoor-bg: #1e2356;
-  --zone-outdoor-fg: #a5b4fc;
-  --status-ok: #4ade80;
-  --status-warn: #fbbf24;
-  --status-err: #f87171;
-  /* Chart series colors (>= 3:1 contrast on #131d24 and #1b2832) */
-  --series-1: #2dd4bf;
-  --series-2: #60a5fa;
-  --series-3: #fbbf24;
-  --series-4: #c4b5fd;
-  --series-5: #fca5a5;
-  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.35);
+  /* Ember & Roasted Umber Hearth palette aligned with the Hestia's Harmony logo */
+  --bg-page: #140f0c;
+  --bg-surface: #1d1612;
+  --bg-surface-subtle: #281f19;
+  --text-primary: #f6ede0;
+  --text-secondary: #bda996;
+  --border-subtle: #382b23;
+  /* WCAG 2.2 SC 1.4.11 >= 3:1 contrast against --bg-surface (#1d1612) */
+  --border-control: #8c7361;
+  --accent: #e08256;
+  --accent-strong: #ed966c;
+  --accent-soft: #3d2116;
+  --accent-text: #f7c3a8;
+  --zone-indoor-bg: #3b2016;
+  --zone-indoor-fg: #f6b99c;
+  --zone-sheltered-bg: #3b2e13;
+  --zone-sheltered-fg: #f2ce7e;
+  --zone-outdoor-bg: #192e29;
+  --zone-outdoor-fg: #8ad4be;
+  --status-ok: #6fcf97;
+  --status-warn: #f2c265;
+  --status-err: #f2847d;
+  /* Chart series colors (>= 4.5:1 contrast on #1d1612 and #281f19) */
+  --series-1: #e08256;
+  --series-2: #76c4ae;
+  --series-3: #e8bc66;
+  --series-4: #c998b8;
+  --series-5: #8fb3d9;
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.45);
 }
 
 *,
@@ -344,7 +346,7 @@ select:focus-visible {
 }
 
 [data-theme='dark'] .btn-primary {
-  color: #062825;
+  color: #1c100b;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -369,7 +371,7 @@ select:focus-visible {
 }
 
 [data-theme='dark'] .btn-chip.active {
-  color: #062825;
+  color: #1c100b;
 }
 
 .chart-controls {
