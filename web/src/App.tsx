@@ -337,60 +337,120 @@ export function App() {
   return (
     <div className={`app-shell ${kioskMode ? 'kiosk-mode' : ''}`}>
       <header className="topbar">
-        <div className="brand">
-          <img src="/logo.png" alt="Hestia's Harmony" width={34} height={34} style={{ borderRadius: '50%' }} />
-          <h1>Hestia&apos;s Harmony</h1>
-          {overview?.syntheticDemoMode && (
-            <span className="badge badge-warn">{t.demoBadge}</span>
-          )}
-          <span className={`badge ${liveConnected ? 'badge-accent' : 'badge-subtle'}`}>
-            {liveConnected ? t.liveSse : t.polling}
-          </span>
-        </div>
+        <div className="topbar-inner">
+          <a href="#sec-overview" className="brand" aria-label="Hestia's Harmony">
+            <img src="/logo.png" alt="Hestia's Harmony" className="brand-logo" width={40} height={40} />
+            <div className="brand-text">
+              <h1>Hestia&apos;s Harmony</h1>
+              <span className="brand-sub">{t.brandSubtitle}</span>
+            </div>
+          </a>
 
-        <div className="topbar-actions">
           {!kioskMode && (
+            <nav className="hh-nav" aria-label="Main navigation">
+              <a href="#sec-overview" className="hh-nav-link">
+                {t.navOverview}
+              </a>
+              <a href="#sec-history" className="hh-nav-link">
+                {t.navHistory}
+              </a>
+              <a href="#sec-forecast" className="hh-nav-link">
+                {t.navForecast}
+              </a>
+              <a href="#sec-sensors" className="hh-nav-link">
+                {t.navSensors}
+              </a>
+              <a href="#sec-reports" className="hh-nav-link">
+                {t.navReports}
+              </a>
+            </nav>
+          )}
+
+          <div className="topbar-actions">
             <button
               type="button"
-              className="btn"
-              aria-pressed={editingWidgets}
-              onClick={() => setEditingWidgets((v) => !v)}
+              className="hh-lang-btn"
+              onClick={toggleLang}
+              aria-label={t.switchLanguageLabel}
+              title={t.switchLanguageLabel}
             >
-              {editingWidgets ? t.doneEditing : t.customizeWidgets}
+              {lang.toUpperCase()}
             </button>
-          )}
-          <button
-            type="button"
-            className="btn btn-chip"
-            onClick={toggleLang}
-            aria-label={t.switchLanguageLabel}
-            title={t.switchLanguageLabel}
-          >
-            {lang.toUpperCase()}
-          </button>
-          <ThemeIconButton
-            theme={theme}
-            onToggle={() => setTheme((cur) => (cur === 'light' ? 'dark' : 'light'))}
-          />
-          {principal.type !== 'kiosk' && (
-            <button
-              type="button"
-              className="btn"
-              aria-pressed={kioskMode}
-              onClick={() => setKioskMode((k) => !k)}
-            >
-              {kioskMode ? t.exitKiosk : t.kioskView}
-            </button>
-          )}
-          {!kioskMode && (
-            <button type="button" className="btn" onClick={() => void handleSignOut()}>
-              {t.signOut} ({principal.username})
-            </button>
-          )}
+            <ThemeIconButton
+              theme={theme}
+              onToggle={() => setTheme((cur) => (cur === 'light' ? 'dark' : 'light'))}
+            />
+            {!kioskMode && (
+              <button
+                type="button"
+                className={`btn-icon-ghost ${editingWidgets ? 'active' : ''}`}
+                aria-pressed={editingWidgets}
+                aria-label={editingWidgets ? t.doneEditing : t.customizeWidgets}
+                title={editingWidgets ? t.doneEditing : t.customizeWidgets}
+                onClick={() => setEditingWidgets((v) => !v)}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                </svg>
+              </button>
+            )}
+            {principal.type !== 'kiosk' && (
+              <button
+                type="button"
+                className={`btn-icon-ghost ${kioskMode ? 'active' : ''}`}
+                aria-pressed={kioskMode}
+                aria-label={kioskMode ? t.exitKiosk : t.kioskView}
+                title={kioskMode ? t.exitKiosk : t.kioskView}
+                onClick={() => setKioskMode((k) => !k)}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="2" y="3" width="20" height="14" rx="2" />
+                  <path d="M8 21h8" />
+                  <path d="M12 17v4" />
+                </svg>
+              </button>
+            )}
+            {!kioskMode && (
+              <button
+                type="button"
+                className="btn-icon-ghost"
+                aria-label={`${t.signOut} (${principal.username})`}
+                title={`${t.signOut} (${principal.username})`}
+                onClick={() => void handleSignOut()}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="main-content">
+      {!kioskMode && (
+        <aside className="hh-demo-bar" role="status">
+          <div className="hh-demo-bar-inner">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {overview?.syntheticDemoMode && (
+                <span className="badge badge-warn">{t.demoBadge}</span>
+              )}
+              <span className={`badge ${liveConnected ? 'badge-accent' : 'badge-subtle'}`}>
+                {liveConnected ? t.liveSse : t.polling}
+              </span>
+            </div>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              {principal.username}
+            </span>
+          </div>
+        </aside>
+      )}
+
+      <main className="main-content" id="sec-overview">
         {error && (
           <div className="error-banner" role="alert">
             <span>{error}</span>
@@ -525,7 +585,7 @@ export function App() {
         )}
 
         {hasWidget('history_comparison') && (
-          <section className="card" aria-label={t.historyTitle}>
+          <section className="card" id="sec-history" aria-label={t.historyTitle}>
             <div className="chart-controls">
               <div>
                 <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t.historyTitle}</h2>
@@ -559,19 +619,29 @@ export function App() {
           </section>
         )}
 
-        {overview && !kioskMode && <ForecastPanel spaces={overview.spaces} />}
+        {overview && !kioskMode && (
+          <div id="sec-forecast">
+            <ForecastPanel spaces={overview.spaces} />
+          </div>
+        )}
 
         {overview && hasWidget('sensor_health') && !kioskMode && (
-          <SensorHealthPanel
-            spaces={overview.spaces}
-            isAdmin={isAdmin}
-            onUpdated={() => void loadOverview()}
-          />
+          <div id="sec-sensors">
+            <SensorHealthPanel
+              spaces={overview.spaces}
+              isAdmin={isAdmin}
+              onUpdated={() => void loadOverview()}
+            />
+          </div>
         )}
 
         {principal.type === 'user' && !kioskMode && <NotificationInbox />}
 
-        {principal.type === 'user' && !kioskMode && <MonthlyReportsPanel isAdmin={isAdmin} />}
+        {principal.type === 'user' && !kioskMode && (
+          <div id="sec-reports">
+            <MonthlyReportsPanel isAdmin={isAdmin} />
+          </div>
+        )}
 
         {overview && !kioskMode && (
           <ComfortProfilePanel
@@ -614,6 +684,44 @@ export function App() {
           </section>
         )}
       </main>
+
+      {!kioskMode && (
+        <nav className="hh-bottom-nav" aria-label="Mobile navigation">
+          <a href="#sec-overview" className="hh-bottom-nav-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+            <span>{t.navOverview}</span>
+          </a>
+          <a href="#sec-history" className="hh-bottom-nav-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+            <span>{t.navHistory}</span>
+          </a>
+          <a href="#sec-forecast" className="hh-bottom-nav-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+            </svg>
+            <span>{t.navForecast}</span>
+          </a>
+          <a href="#sec-sensors" className="hh-bottom-nav-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 2v4" />
+              <path d="M12 18v4" />
+              <circle cx="12" cy="12" r="4" />
+            </svg>
+            <span>{t.navSensors}</span>
+          </a>
+          <a href="#sec-reports" className="hh-bottom-nav-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            <span>{t.navReports}</span>
+          </a>
+        </nav>
+      )}
     </div>
   );
 }

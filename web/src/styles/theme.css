@@ -1,6 +1,8 @@
 :root {
   /* Warm Parchment & Terracotta Hearth palette aligned with the Hestia's Harmony logo */
   --bg-page: #f6efe4;
+  --bg-header: rgba(246, 239, 228, 0.9);
+  --bg-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%239e3f24' stroke-width='1.1' stroke-opacity='0.06' stroke-linecap='round'%3E%3Cpath d='M22 46 C42 36 62 56 82 46'/%3E%3Cpath d='M26 56 C46 46 66 66 86 56'/%3E%3Cpath d='M104 128 C124 118 144 138 164 128'/%3E%3Cpath d='M108 138 C128 128 148 148 168 138'/%3E%3Cpath d='M134 38 L136 44 L142 46 L136 48 L134 54 L132 48 L126 46 L132 44 Z'/%3E%3Cpath d='M48 124 L50 130 L56 132 L50 134 L48 140 L46 134 L40 132 L46 130 Z'/%3E%3C/g%3E%3C/svg%3E");
   --bg-surface: #fffcf7;
   --bg-surface-subtle: #efe5d6;
   --text-primary: #231712;
@@ -28,13 +30,16 @@
   --series-4: #7c4a6b;
   --series-5: #4b6587;
   --shadow-card: 0 2px 12px rgba(45, 27, 20, 0.07);
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
 }
 
 [data-theme='dark'] {
   /* Ember & Roasted Umber Hearth palette aligned with the Hestia's Harmony logo */
   --bg-page: #140f0c;
+  --bg-header: rgba(24, 18, 15, 0.9);
+  --bg-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%23d9a85b' stroke-width='1.1' stroke-opacity='0.05' stroke-linecap='round'%3E%3Cpath d='M22 46 C42 36 62 56 82 46'/%3E%3Cpath d='M26 56 C46 46 66 66 86 56'/%3E%3Cpath d='M104 128 C124 118 144 138 164 128'/%3E%3Cpath d='M108 138 C128 128 148 148 168 138'/%3E%3Cpath d='M134 38 L136 44 L142 46 L136 48 L134 54 L132 48 L126 46 L132 44 Z'/%3E%3Cpath d='M48 124 L50 130 L56 132 L50 134 L48 140 L46 134 L40 132 L46 130 Z'/%3E%3C/g%3E%3C/svg%3E");
   --bg-surface: #1d1612;
   --bg-surface-subtle: #281f19;
   --text-primary: #f6ede0;
@@ -74,6 +79,7 @@ body {
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   background-color: var(--bg-page);
+  background-image: var(--bg-pattern);
   color: var(--text-primary);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -103,54 +109,259 @@ select {
   flex-direction: column;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border-subtle);
+  backdrop-filter: blur(8px);
+  padding-top: env(safe-area-inset-top);
+}
+
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0.55rem 1rem;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.9rem 1.5rem;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
-  position: sticky;
-  top: 0;
-  z-index: 10;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: 0.65rem;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.brand-logo {
+  border-radius: 50%;
+  flex-shrink: 0;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-text {
+  min-width: 0;
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.02rem;
   font-weight: 700;
   letter-spacing: -0.01em;
+  color: var(--accent);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-sub {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hh-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+}
+
+.hh-nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.42rem 0.72rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.hh-nav-link:hover,
+.hh-nav-link.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .topbar-actions {
   display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.hh-lang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 32px;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-control);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.hh-lang-btn:hover {
+  background: var(--bg-surface-subtle);
+}
+
+.btn-icon-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.btn-icon-ghost:hover {
+  background: var(--bg-surface-subtle);
+}
+
+.btn-icon-ghost.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.btn-icon-ghost:focus-visible,
+.hh-lang-btn:focus-visible,
+.hh-nav-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hh-demo-bar {
+  background: var(--bg-surface-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.hh-demo-bar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0.42rem 1rem;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
 }
 
 .main-content {
   width: 100%;
-  max-width: 1280px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 1.5rem;
+  padding: 1.25rem 1rem 2rem;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
+}
+
+.main-content > section,
+.main-content > div[id] {
+  scroll-margin-top: 4.5rem;
+}
+
+.hh-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .hh-nav {
+    display: none;
+  }
+
+  .topbar-inner {
+    padding: 0.5rem 0.85rem;
+  }
+
+  .brand-logo {
+    width: 36px;
+    height: 36px;
+  }
+
+  .brand h1 {
+    font-size: 0.96rem;
+  }
+
+  .main-content {
+    padding-bottom: 5.25rem;
+  }
+
+  .hh-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: var(--bg-header);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border-subtle);
+    box-shadow: 0 -2px 12px rgba(45, 27, 20, 0.12);
+    padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+  }
+
+  .hh-bottom-nav-item {
+    color: var(--text-secondary);
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.18rem;
+    padding: 0.35rem 0.15rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.68rem;
+    font-weight: 600;
+    min-height: 48px;
+  }
+
+  .hh-bottom-nav-item:hover,
+  .hh-bottom-nav-item:focus-visible {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 
 /* Kiosk wall-display scaling for distance legibility */
-.app-shell.kiosk-mode .topbar {
-  padding: 0.5rem 1rem;
+.app-shell.kiosk-mode .topbar-inner {
+  max-width: none;
+  padding: 0.45rem 1.25rem;
 }
 
 .app-shell.kiosk-mode .main-content {

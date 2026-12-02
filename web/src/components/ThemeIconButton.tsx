@@ -16,7 +16,7 @@ export function ThemeIconButton({ theme, onToggle }: ThemeIconButtonProps) {
   return (
     <button
       type="button"
-      className="btn btn-icon"
+      className="btn-icon-ghost"
       onClick={onToggle}
       aria-label={label}
       title={label}

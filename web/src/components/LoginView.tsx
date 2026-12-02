@@ -72,10 +72,10 @@ export function LoginView({ theme, onToggleTheme, onAuthenticated }: LoginViewPr
               </p>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
             <button
               type="button"
-              className="btn btn-chip"
+              className="hh-lang-btn"
               onClick={toggleLang}
               aria-label={t.switchLanguageLabel}
               title={t.switchLanguageLabel}

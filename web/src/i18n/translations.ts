@@ -6,7 +6,13 @@ export interface Translations {
   switchToLight: string;
   switchToDark: string;
   switchLanguageLabel: string;
+  brandSubtitle: string;
   tagline: string;
+  navOverview: string;
+  navHistory: string;
+  navForecast: string;
+  navSensors: string;
+  navReports: string;
 
   // Login
   householdAccount: string;
@@ -188,7 +194,13 @@ export const translations: Record<Language, Translations> = {
     switchToLight: 'Zum hellen Design wechseln',
     switchToDark: 'Zum dunklen Design wechseln',
     switchLanguageLabel: 'Sprache wechseln (DE / EN)',
+    brandSubtitle: 'Raumklima & Lüftungsberater',
     tagline: 'Selbstgehostete Raumklimaanalyse & nachvollziehbarer Lüftungsberater.',
+    navOverview: 'Übersicht',
+    navHistory: 'Verlauf',
+    navForecast: 'Prognose',
+    navSensors: 'Sensoren',
+    navReports: 'Berichte',
 
     householdAccount: 'Haushaltskonto',
     readOnlyWallDisplay: 'Nur-Lese-Wanddisplay',
@@ -388,7 +400,13 @@ export const translations: Record<Language, Translations> = {
     switchToLight: 'Switch to Light Mode',
     switchToDark: 'Switch to Dark Mode',
     switchLanguageLabel: 'Switch language (DE / EN)',
+    brandSubtitle: 'Indoor Climate & Ventilation',
     tagline: 'Self-hosted indoor climate analytics & explainable ventilation advisor.',
+    navOverview: 'Overview',
+    navHistory: 'History',
+    navForecast: 'Forecast',
+    navSensors: 'Sensors',
+    navReports: 'Reports',
 
     householdAccount: 'Household Account',
     readOnlyWallDisplay: 'Read-Only Wall Display',
