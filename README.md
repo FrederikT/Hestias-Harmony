@@ -121,4 +121,4 @@ cd web && npm audit --omit=dev
 
 ## License
 
-License selection pending prior to public release (see repository root `LICENSE` once finalized).
+This project is licensed under the [MIT License](LICENSE).
