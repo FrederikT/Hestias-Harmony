@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { apiClient, setStoredKioskToken } from './api/client';
+import { apiClient, IS_STATIC_DEMO, setStoredKioskToken } from './api/client';
 import { ComfortProfilePanel } from './components/ComfortProfilePanel';
 import { ForecastPanel } from './components/ForecastPanel';
 import { LoginView } from './components/LoginView';
@@ -168,7 +168,9 @@ export function App() {
       });
 
     let eventSource: EventSource | null = null;
-    if (principal.type === 'user' && typeof EventSource !== 'undefined') {
+    if (IS_STATIC_DEMO) {
+      setLiveConnected(true);
+    } else if (principal.type === 'user' && typeof EventSource !== 'undefined') {
       eventSource = new EventSource('/api/v1/events/stream', { withCredentials: true });
       eventSource.onopen = () => setLiveConnected(true);
       eventSource.addEventListener('update', () => {
@@ -184,7 +186,7 @@ export function App() {
 
     const pollId = window.setInterval(() => {
       void loadOverview();
-    }, 30000);
+    }, IS_STATIC_DEMO ? 15000 : 30000);
 
     return () => {
       eventSource?.close();
@@ -366,7 +368,7 @@ export function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <a href="#sec-overview" className="brand" aria-label="Hestia's Harmony">
-            <img src="/logo.png" alt="Hestia's Harmony" className="brand-logo" width={40} height={40} />
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Hestia's Harmony" className="brand-logo" width={40} height={40} />
             <div className="brand-text">
               <h1>Hestia&apos;s Harmony</h1>
               <span className="brand-sub">{t.brandSubtitle}</span>
