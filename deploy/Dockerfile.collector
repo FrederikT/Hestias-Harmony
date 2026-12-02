@@ -10,7 +10,10 @@ COPY internal/ ./internal/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/hestia-collector ./cmd/hestia-collector
 
 FROM alpine:3.21
-RUN adduser -D -H -u 10001 hestia && apk add --no-cache ca-certificates tzdata
+RUN adduser -D -H -u 10001 hestia \
+  && apk add --no-cache ca-certificates tzdata \
+  && mkdir -p /data \
+  && chown hestia:hestia /data
 USER hestia
 WORKDIR /app
 COPY --from=builder /out/hestia-collector /app/hestia-collector

@@ -29,7 +29,12 @@ internal/
   storage/            # PostgreSQL repositories & embedded SQL migrations
   synthetic/          # Deterministic synthetic climate data generator for demo & E2E tests
   api/                # REST + OpenAPI handlers, SSE live stream, middleware
-  outbound/           # Provisional optional outbound forwarding port (disabled by default)
+  collector/          # Edge collector SQLite WAL spool, Zigbee2MQTT adapter, HTTPS forwarder
+  weather/            # Pluggable external weather providers (Open-Meteo, Bright Sky / DWD)
+  analytics/          # Classical deterministic trend, anomaly, and 12h forecast engine
+  reports/            # Automated monthly climate report generator
+  push/               # Pure-stdlib RFC 8291/8292 VAPID Web Push dispatcher
+  outbound/           # Optional disabled-by-default outbound adapter port (Persephone's Sentinel v1.0)
 api/
   openapi.yaml        # Authoritative OpenAPI 3.1 contract
 migrations/           # Versioned PostgreSQL SQL migrations
@@ -44,7 +49,7 @@ deploy/               # Docker Compose profiles (single-host, split-core, split-
 - **Go unit tests:** `go test -race ./...`
 - **Go vet & build:** `go vet ./...` and `go build ./cmd/hestia-core` / `go build ./cmd/hestia-collector`
 - **Frontend typecheck & build:** `cd web && npm run typecheck && npm run build`
-- **Frontend unit tests:** `cd web && npm test`
+- **Frontend unit tests:** `cd web && npm test -- --run`
 - **Security checks:** `govulncheck ./...` and `cd web && npm audit --omit=dev`
 
 ## Conventions

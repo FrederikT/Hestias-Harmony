@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+web/node_modules
+web/dist
+Anforderungskatalog_v0.5.md
+Architecture_Review.md
+Startprompt.md

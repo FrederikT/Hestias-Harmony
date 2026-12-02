@@ -318,6 +318,13 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 func (s *Server) allowLoginAttempt(ip string, now time.Time) bool {
 	s.rateMu.Lock()
 	defer s.rateMu.Unlock()
+	if len(s.rateMap) > 512 {
+		for k, v := range s.rateMap {
+			if now.After(v.resetAt) {
+				delete(s.rateMap, k)
+			}
+		}
+	}
 	b, ok := s.rateMap[ip]
 	if !ok || now.After(b.resetAt) {
 		s.rateMap[ip] = &loginBucket{count: 1, resetAt: now.Add(loginRateWindow)}
