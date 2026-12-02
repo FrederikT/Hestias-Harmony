@@ -57,7 +57,7 @@ export function LoginView({ theme, onToggleTheme, onAuthenticated }: LoginViewPr
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
             <img
-              src="/logo.png"
+              src={`${import.meta.env.BASE_URL}logo.png`}
               alt="Hestia's Harmony"
               width={52}
               height={52}

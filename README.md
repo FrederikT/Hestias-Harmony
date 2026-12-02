@@ -12,6 +12,16 @@
   Go 1.27 &middot; PostgreSQL 18 &middot; React 19 &middot; TypeScript &middot; SQLite WAL Edge Spool &middot; Zero Runtime AI
 </p>
 
+<p align="center">
+  <a href="https://frederikt.github.io/Hestias-Harmony/"><strong>Live Interactive Demo (GitHub Pages)</strong></a>
+  &middot;
+  <a href="#quick-start-synthetic-demo-mode">Docker Quick Start</a>
+  &middot;
+  <a href="docs/adr/README.md">Architecture Decisions</a>
+  &middot;
+  <a href="api/openapi.yaml">OpenAPI 3.1</a>
+</p>
+
 ---
 
 ## Why Hestia's Harmony?
@@ -56,7 +66,7 @@ Most smart-home dashboards either lock you into a vendor cloud, require complex 
 
 ## Quick Start (Synthetic Demo Mode)
 
-Explore the full application immediately with **no physical sensors required**:
+Try the browser-only interactive preview immediately at **[frederikt.github.io/Hestias-Harmony](https://frederikt.github.io/Hestias-Harmony/)**, or run the full stack locally (Go backend + PostgreSQL 18 + edge collector) with **no physical sensors required**:
 
 ```bash
 cp .env.example .env

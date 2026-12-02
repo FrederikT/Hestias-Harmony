@@ -16,6 +16,10 @@ import type {
   ZoneType,
 } from '../types/climate';
 
+import { demoBackend } from './demoBackend';
+
+export const IS_STATIC_DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
+
 const KIOSK_STORAGE_KEY = 'hestia_kiosk_token';
 
 export function getStoredKioskToken(): string {
@@ -58,7 +62,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.json()) as T;
 }
 
-export const apiClient = {
+const httpApiClient = {
   getMe: () => apiFetch<Principal>('/api/v1/auth/me'),
   login: (username: string, password: string) =>
     apiFetch<Principal>('/api/v1/auth/login', {
@@ -207,3 +211,5 @@ export const apiClient = {
     URL.revokeObjectURL(url);
   },
 };
+
+export const apiClient: typeof httpApiClient = IS_STATIC_DEMO ? demoBackend : httpApiClient;
