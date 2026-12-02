@@ -126,17 +126,17 @@ html {
 .topbar-inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 0.55rem 1rem;
+  padding: 0.65rem 1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.85rem;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.7rem;
   text-decoration: none;
   min-width: 0;
 }
@@ -154,7 +154,7 @@ html {
 
 .brand h1 {
   margin: 0;
-  font-size: 1.02rem;
+  font-size: 1.08rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--accent);
@@ -166,7 +166,7 @@ html {
 
 .brand-sub {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -178,32 +178,38 @@ html {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.2rem;
+  gap: 0.25rem;
 }
 
 .hh-nav-link {
   display: inline-flex;
   align-items: center;
-  padding: 0.42rem 0.72rem;
-  border-radius: var(--radius-sm);
+  min-height: 38px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
   color: var(--text-primary);
   text-decoration: none;
-  font-size: 0.875rem;
+  font-size: 0.94rem;
   font-weight: 500;
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
-.hh-nav-link:hover,
+.hh-nav-link:hover {
+  background: var(--bg-surface-subtle);
+  color: var(--accent);
+}
+
 .hh-nav-link.active {
   background: var(--accent-soft);
-  color: var(--accent-text);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.35rem;
   flex-shrink: 0;
 }
 
@@ -211,14 +217,14 @@ html {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  height: 32px;
-  padding: 0 0.55rem;
+  min-width: 46px;
+  height: 34px;
+  padding: 0 0.65rem;
   border-radius: 999px;
   border: 1px solid var(--border-control);
   background: transparent;
   color: var(--text-primary);
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -234,8 +240,8 @@ html {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: none;
   border-radius: 50%;

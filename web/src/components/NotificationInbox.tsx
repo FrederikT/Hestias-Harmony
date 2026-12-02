@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useI18n } from '../i18n/I18nContext';
+import { localizeBackendText, localizeRecommendedAction } from '../i18n/localizeBackend';
 import type { NotificationItem } from '../types/climate';
 
 export function NotificationInbox() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [items, setItems] = useState<NotificationItem[]>([]);
 
   const load = useCallback(async () => {
@@ -58,7 +59,7 @@ export function NotificationInbox() {
               }}
             >
               <div className="meta-row" style={{ marginBottom: '0.2rem' }}>
-                <strong style={{ color: 'var(--text-primary)' }}>{n.title}</strong>
+                <strong style={{ color: 'var(--text-primary)' }}>{localizeBackendText(n.title, lang)}</strong>
                 <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
                   <span className="badge badge-subtle">
                     {t.evidence[n.evidenceType] ?? n.evidenceType}
@@ -75,10 +76,10 @@ export function NotificationInbox() {
                   )}
                 </div>
               </div>
-              <p style={{ margin: '0.2rem 0', fontSize: '0.85rem' }}>{n.body}</p>
+              <p style={{ margin: '0.2rem 0', fontSize: '0.85rem' }}>{localizeBackendText(n.body, lang)}</p>
               {n.recommendedAction && (
                 <span className="badge badge-accent">
-                  {t.actionLabel}: {n.recommendedAction}
+                  {t.actionLabel}: {localizeRecommendedAction(n.recommendedAction, lang)}
                 </span>
               )}
             </div>

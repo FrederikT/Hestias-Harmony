@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n/I18nContext';
+import { localizeBackendText, localizeProfileName, localizeSpaceName } from '../i18n/localizeBackend';
 import type { SpaceOverview } from '../types/climate';
 
 interface SpaceCardProps {
@@ -23,7 +24,8 @@ export function SpaceCard({
   canDelete,
   onDelete,
 }: SpaceCardProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const displayName = localizeSpaceName(space.name, lang);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [sessionBusy, setSessionBusy] = useState(false);
@@ -76,10 +78,10 @@ export function SpaceCard({
   }
 
   return (
-    <article className="card space-card" aria-label={`Climate card for ${space.name}`}>
+    <article className="card space-card" aria-label={`Climate card for ${displayName}`}>
       <div className="space-card-header">
         <div>
-          <h3 className="space-title">{space.name}</h3>
+          <h3 className="space-title">{displayName}</h3>
           <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
             <span className={`badge badge-${space.zoneType}`}>{t.zone[space.zoneType]}</span>
             <span className={`badge ${space.status === 'online' ? 'badge-accent' : 'badge-warn'}`}>
@@ -145,14 +147,14 @@ export function SpaceCard({
               <span
                 key={st.metricType}
                 className={`badge ${st.state === 'optimal' ? 'badge-accent' : 'badge-warn'}`}
-                title={st.explanation}
+                title={localizeBackendText(st.explanation, lang)}
               >
                 {t.comfortState[st.state] ?? st.state.replaceAll('_', ' ')}
               </span>
             ))}
           </div>
           <span>
-            {space.comfort.activeProfileName} ({space.comfort.targetTempMinC.toFixed(1)}–
+            {localizeProfileName(space.comfort.activeProfileName, lang)} ({space.comfort.targetTempMinC.toFixed(1)}–
             {space.comfort.targetTempMaxC.toFixed(1)} °C)
           </span>
         </div>
@@ -171,13 +173,13 @@ export function SpaceCard({
           </div>
           {space.ventilation.reasons.map((reason, idx) => (
             <div key={idx} style={{ marginTop: idx > 0 ? '0.25rem' : 0 }}>
-              {reason}
+              {localizeBackendText(reason, lang)}
             </div>
           ))}
           {space.ventilation.conflicts &&
             space.ventilation.conflicts.map((conflict, idx) => (
               <div key={idx} style={{ marginTop: '0.35rem', fontSize: '0.8rem', color: 'var(--status-warn)' }}>
-                {conflict}
+                {localizeBackendText(conflict, lang)}
               </div>
             ))}
         </div>
@@ -192,7 +194,7 @@ export function SpaceCard({
                 </span>
               )}
             </div>
-            {space.advisorySummary}
+            {localizeBackendText(space.advisorySummary, lang)}
           </div>
         )
       )}

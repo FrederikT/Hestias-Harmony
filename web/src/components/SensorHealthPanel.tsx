@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useI18n } from '../i18n/I18nContext';
+import { localizeAvailability, localizeSpaceName } from '../i18n/localizeBackend';
 import type { Sensor, SensorCalibration, SentinelForwarderStatus, SpaceOverview } from '../types/climate';
 
 interface SensorHealthPanelProps {
@@ -10,7 +11,7 @@ interface SensorHealthPanelProps {
 }
 
 export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPanelProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [sensors, setSensors] = useState<Sensor[]>([]);
   const [sentinelStatus, setSentinelStatus] = useState<SentinelForwarderStatus | null>(null);
   const [selectedSensorId, setSelectedSensorId] = useState<string | null>(null);
@@ -177,7 +178,7 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.4rem', alignItems: 'center' }}>
                 <strong>{sensor.displayName}</strong>
                 <span className={`badge ${sensor.availability === 'online' ? 'badge-accent' : 'badge-warn'}`}>
-                  {sensor.availability}
+                  {localizeAvailability(sensor.availability, lang)}
                 </span>
               </div>
               <div className="meta-row">
@@ -205,7 +206,7 @@ export function SensorHealthPanel({ spaces, isAdmin, onUpdated }: SensorHealthPa
                       <option value="">{t.unassigned}</option>
                       {spaces.map((sp) => (
                         <option key={sp.id} value={sp.id}>
-                          {sp.name} ({t.zone[sp.zoneType]})
+                          {localizeSpaceName(sp.name, lang)} ({t.zone[sp.zoneType]})
                         </option>
                       ))}
                     </select>

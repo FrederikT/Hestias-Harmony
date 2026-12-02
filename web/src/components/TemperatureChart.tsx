@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n/I18nContext';
+import { localizeSpaceName } from '../i18n/localizeBackend';
 import type { HistoryResponse } from '../types/climate';
 
 interface TemperatureChartProps {
@@ -18,7 +19,7 @@ const SERIES_VARS = [
 const SERIES_DASHES = [undefined, '10 4', '3 3', '8 3 2 3', '14 4'];
 
 export function TemperatureChart({ history, loading }: TemperatureChartProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   if (loading && !history) {
     return <p className="summary-label">{t.loadingHistory}</p>;
   }
@@ -196,7 +197,7 @@ export function TemperatureChart({ history, loading }: TemperatureChartProps) {
                     strokeDasharray={dash}
                   />
                 </svg>
-                <span>{s.spaceName}</span>
+                <span>{localizeSpaceName(s.spaceName, lang)}</span>
                 {s.stats.dataIncomplete && <span className="badge badge-warn">{t.incomplete}</span>}
               </div>
               <div className="meta-row" style={{ marginTop: '0.35rem' }}>

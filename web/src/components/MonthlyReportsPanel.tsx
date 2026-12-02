@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useI18n } from '../i18n/I18nContext';
+import { localizeSpaceName } from '../i18n/localizeBackend';
 import type { MonthlyReport } from '../types/climate';
 
 interface MonthlyReportsPanelProps {
@@ -8,7 +9,7 @@ interface MonthlyReportsPanelProps {
 }
 
 export function MonthlyReportsPanel({ isAdmin }: MonthlyReportsPanelProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [reports, setReports] = useState<MonthlyReport[]>([]);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +108,7 @@ export function MonthlyReportsPanel({ isAdmin }: MonthlyReportsPanelProps) {
                     <span className={`badge badge-${sp.zoneType}`} style={{ marginRight: '0.3rem' }}>
                       {t.zone[sp.zoneType] ?? sp.zoneType.replaceAll('_', ' ')}
                     </span>
-                    <strong>{sp.spaceName}</strong>:{' '}
+                    <strong>{localizeSpaceName(sp.spaceName, lang)}</strong>:{' '}
                     {sp.timeWeightedAvgC != null
                       ? `${sp.timeWeightedAvgC.toFixed(1)} °C (${sp.minTempC?.toFixed(1)}–${sp.maxTempC?.toFixed(1)} °C)`
                       : t.noData}

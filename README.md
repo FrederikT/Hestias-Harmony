@@ -46,8 +46,8 @@ The demo profile starts PostgreSQL 18, Hestia Core with the built-in synthetic t
 
 ## Security & Privacy
 
-- Authenticated ingestion by default with individually revocable collector tokens.
-- Single-household authentication (Admin/User) with Argon2id password hashing and revocable read-only kiosk display tokens.
+- **Authentication by default:** Single-household authentication (`admin` / `user` with Argon2id password hashing and HttpOnly session cookies) plus individually revocable read-only kiosk display tokens (`htk_...`) and collector ingest tokens (`hct_...`). Hestia's Harmony enforces authentication from Milestone 1 because it supports split-host ingestion, optional remote/Tailscale access, and dedicated wall-display kiosks.
+- **Ecosystem comparison (Persephone's Sentinel):** Both applications follow the same security architecture (required session auth + HTTPS reverse proxy for external access, revocable API keys for sensor ingestion); Persephone's Sentinel additionally starts in `LocalTrusted` mode for local LAN development until its Milestone 7 login UI is enabled.
 - Zero personal infrastructure data, coordinates, IPs, or secrets in version control.
 
 ## License

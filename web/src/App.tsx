@@ -63,8 +63,35 @@ export function App() {
   const [newDashboardName, setNewDashboardName] = useState('');
   const [editingWidgets, setEditingWidgets] = useState(false);
   const [exportingCSV, setExportingCSV] = useState(false);
+  const [activeSection, setActiveSection] = useState<'overview' | 'history' | 'forecast' | 'sensors' | 'reports'>('overview');
 
   const debounceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const ids: Array<'overview' | 'history' | 'forecast' | 'sensors' | 'reports'> = [
+      'overview',
+      'history',
+      'forecast',
+      'sensors',
+      'reports',
+    ];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const matched = ids.find((id) => `sec-${id}` === entry.target.id);
+            if (matched) setActiveSection(matched);
+          }
+        }
+      },
+      { rootMargin: '-25% 0px -60% 0px', threshold: 0.01 },
+    );
+    for (const id of ids) {
+      const el = document.getElementById(`sec-${id}`);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [overview, principal, kioskMode]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -348,19 +375,39 @@ export function App() {
 
           {!kioskMode && (
             <nav className="hh-nav" aria-label="Main navigation">
-              <a href="#sec-overview" className="hh-nav-link">
+              <a
+                href="#sec-overview"
+                className={`hh-nav-link ${activeSection === 'overview' ? 'active' : ''}`}
+                onClick={() => setActiveSection('overview')}
+              >
                 {t.navOverview}
               </a>
-              <a href="#sec-history" className="hh-nav-link">
+              <a
+                href="#sec-history"
+                className={`hh-nav-link ${activeSection === 'history' ? 'active' : ''}`}
+                onClick={() => setActiveSection('history')}
+              >
                 {t.navHistory}
               </a>
-              <a href="#sec-forecast" className="hh-nav-link">
+              <a
+                href="#sec-forecast"
+                className={`hh-nav-link ${activeSection === 'forecast' ? 'active' : ''}`}
+                onClick={() => setActiveSection('forecast')}
+              >
                 {t.navForecast}
               </a>
-              <a href="#sec-sensors" className="hh-nav-link">
+              <a
+                href="#sec-sensors"
+                className={`hh-nav-link ${activeSection === 'sensors' ? 'active' : ''}`}
+                onClick={() => setActiveSection('sensors')}
+              >
                 {t.navSensors}
               </a>
-              <a href="#sec-reports" className="hh-nav-link">
+              <a
+                href="#sec-reports"
+                className={`hh-nav-link ${activeSection === 'reports' ? 'active' : ''}`}
+                onClick={() => setActiveSection('reports')}
+              >
                 {t.navReports}
               </a>
             </nav>

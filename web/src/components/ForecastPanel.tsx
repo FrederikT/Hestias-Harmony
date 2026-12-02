@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useI18n } from '../i18n/I18nContext';
+import {
+  localizeBackendText,
+  localizeSpaceName,
+  localizeTrend,
+  localizeWeatherProvider,
+  localizeWeatherStatus,
+} from '../i18n/localizeBackend';
 import type { SpaceAnalytics, SpaceOverview, WeatherForecastSnapshot } from '../types/climate';
 
 interface ForecastPanelProps {
@@ -8,7 +15,7 @@ interface ForecastPanelProps {
 }
 
 export function ForecastPanel({ spaces }: ForecastPanelProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const indoorSpaces = spaces.filter((s) => s.zoneType === 'indoor');
   const [selectedSpaceId, setSelectedSpaceId] = useState(indoorSpaces[0]?.id ?? '');
   const [weather, setWeather] = useState<WeatherForecastSnapshot | null>(null);
@@ -66,7 +73,8 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
           {weather && (
             <span className={`badge ${weather.status === 'ok' ? 'badge-accent' : 'badge-warn'}`}>
-              {t.weatherLabel} ({weather.provider}): {weather.status}
+              {t.weatherLabel} ({localizeWeatherProvider(weather.provider, lang)}):{' '}
+              {localizeWeatherStatus(weather.status, lang)}
               {weather.currentTempC != null ? ` · ${weather.currentTempC.toFixed(1)} °C` : ''}
             </span>
           )}
@@ -78,7 +86,7 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
             >
               {indoorSpaces.map((sp) => (
                 <option key={sp.id} value={sp.id}>
-                  {sp.name}
+                  {localizeSpaceName(sp.name, lang)}
                 </option>
               ))}
             </select>
@@ -88,7 +96,7 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
 
       {weather?.statusMessage && (
         <p style={{ margin: '0 0 0.75rem', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-          {weather.statusMessage}
+          {localizeBackendText(weather.statusMessage, lang)}
         </p>
       )}
 
@@ -96,12 +104,12 @@ export function ForecastPanel({ spaces }: ForecastPanelProps) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
           <div className="meta-row">
             <span>
-              {t.trendLabel}: <strong>{analytics.trendDirection.replaceAll('_', ' ')}</strong>
+              {t.trendLabel}: <strong>{localizeTrend(analytics.trendDirection, lang)}</strong>
               {analytics.changeRateCPerHour != null &&
                 ` (${analytics.changeRateCPerHour >= 0 ? '+' : ''}${analytics.changeRateCPerHour.toFixed(2)} °C/h)`}
             </span>
             <span className={`badge ${analytics.lowDataBasis ? 'badge-warn' : 'badge-subtle'}`}>
-              {analytics.dataBasisNote}
+              {localizeBackendText(analytics.dataBasisNote, lang)}
             </span>
           </div>
 

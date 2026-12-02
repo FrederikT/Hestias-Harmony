@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useI18n } from '../i18n/I18nContext';
+import { localizeSeason, localizeSpaceName } from '../i18n/localizeBackend';
 import type { ComfortProfile, SpaceOverview } from '../types/climate';
 
 interface ComfortProfilePanelProps {
@@ -10,7 +11,7 @@ interface ComfortProfilePanelProps {
 }
 
 export function ComfortProfilePanel({ spaces, isAdmin, onUpdated }: ComfortProfilePanelProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const indoorSpaces = spaces.filter((s) => s.zoneType === 'indoor');
   const [profiles, setProfiles] = useState<ComfortProfile[]>([]);
   const [spaceId, setSpaceId] = useState(indoorSpaces[0]?.id ?? '');
@@ -110,7 +111,7 @@ export function ComfortProfilePanel({ spaces, isAdmin, onUpdated }: ComfortProfi
             <select id="cp-space" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
               {indoorSpaces.map((sp) => (
                 <option key={sp.id} value={sp.id}>
-                  {sp.name}
+                  {localizeSpaceName(sp.name, lang)}
                 </option>
               ))}
             </select>
@@ -176,9 +177,9 @@ export function ComfortProfilePanel({ spaces, isAdmin, onUpdated }: ComfortProfi
             <div key={p.id} className="stat-tile">
               <div className="meta-row">
                 <strong style={{ color: 'var(--text-primary)' }}>
-                  {spaceNameById.get(p.spaceId) ?? 'Space'} — {p.name}
+                  {localizeSpaceName(spaceNameById.get(p.spaceId) ?? 'Space', lang)} — {p.name}
                 </strong>
-                <span className="badge badge-subtle">{p.season}</span>
+                <span className="badge badge-subtle">{localizeSeason(p.season, lang)}</span>
               </div>
               <div className="meta-row" style={{ marginTop: '0.3rem' }}>
                 <span>
