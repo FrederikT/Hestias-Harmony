@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   /* Warm Parchment & Terracotta Hearth palette aligned with the Hestia's Harmony logo */
   --bg-page: #f6efe4;
   --bg-header: rgba(246, 239, 228, 0.9);
@@ -36,6 +37,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   /* Ember & Roasted Umber Hearth palette aligned with the Hestia's Harmony logo */
   --bg-page: #140f0c;
   --bg-header: rgba(24, 18, 15, 0.9);
@@ -667,12 +669,19 @@ select:focus-visible {
   color: var(--text-secondary);
 }
 
+select,
 .field input,
 .field select {
-  padding: 0.6rem 0.75rem;
+  padding: 0.55rem 0.75rem;
   border-radius: 8px;
   border: 1px solid var(--border-control);
-  background: var(--bg-page);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+select option,
+select optgroup {
+  background-color: var(--bg-surface);
   color: var(--text-primary);
 }
 
